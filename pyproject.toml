@@ -19,3 +19,7 @@ dependencies = [
   "numpy",
   "pandas",
 ]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]

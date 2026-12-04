@@ -61,6 +61,7 @@ class ChromaRetriever:
             # Engineering clean citations
             source = meta.get('source', 'Unknown')
             page = meta.get('page', 'N/A')
-            context_parts.append(f"[Source: {source}, Page: {page}]\n{text}")
+            label = "Table" if meta.get('content_type') == 'table' else "Source"
+            context_parts.append(f"[{label}: {source}, Page: {page}]\n{text}")
         
         return "\n\n---\n\n".join(context_parts)

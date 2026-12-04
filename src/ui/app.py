@@ -67,8 +67,9 @@ if uploaded_file is not None:
         all_chunks = []
         # Corrected Indentation: Iterating through pages to create granular chunks
         for page_data in pages:
-            # Passes page-specific metadata (source/page) into the chunker
-            chunks = chunker.chunk_text(page_data["text"], doc_metadata=page_data)
+            # Passes page-specific metadata (source/page) into the chunker;
+            # chunk_page keeps any detected tables whole instead of splitting them.
+            chunks = chunker.chunk_page(page_data)
             all_chunks.extend(chunks)
             
         # Index all newly created chunks into the vector store
@@ -100,7 +101,8 @@ if st.button("Generate Insight") and question:
                 # Displays accurate source and page metadata
                 src_name = meta.get('source', 'Unknown')
                 pg_num = meta.get('page', 'N/A')
-                st.markdown(f"**Source {i+1}:** {src_name} (Page {pg_num})")
+                tag = " · Table" if meta.get('content_type') == 'table' else ""
+                st.markdown(f"**Source {i+1}:** {src_name} (Page {pg_num}){tag}")
                 
                 # Show document snippet for verification
                 if i < len(source_docs):

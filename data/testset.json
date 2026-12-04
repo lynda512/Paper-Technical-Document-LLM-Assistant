@@ -1,0 +1,103 @@
+[
+  {
+    "question": "What does the acronym RECOMP stand for?",
+    "ground_truth": "Retrieve, Compress, Prepend",
+    "sources": [{"doc": "8767_RECOMP_Improving_Retrieva.pdf", "pages": [1]}]
+  },
+  {
+    "question": "What are the two types of compressors proposed in RECOMP?",
+    "ground_truth": "An extractive compressor, which selects useful sentences from retrieved documents, and an abstractive compressor, which generates summaries by synthesizing information from multiple documents.",
+    "sources": [{"doc": "8767_RECOMP_Improving_Retrieva.pdf", "pages": [1]}]
+  },
+  {
+    "question": "What is the lowest compression rate RECOMP achieves while maintaining minimal performance loss?",
+    "ground_truth": "As low as 6%",
+    "sources": [{"doc": "8767_RECOMP_Improving_Retrieva.pdf", "pages": [1]}]
+  },
+  {
+    "question": "Which three open-domain QA benchmark datasets are used to evaluate RECOMP?",
+    "ground_truth": "Natural Questions (NQ), TriviaQA, and HotpotQA",
+    "sources": [{"doc": "8767_RECOMP_Improving_Retrieva.pdf", "pages": [5]}]
+
+  },
+  {
+    "question": "What does the acronym ACoRN stand for?",
+    "ground_truth": "Abstractive Compression Robust against Noise",
+    "sources": [{"doc": "ACoRN.pdf", "pages": [1]}]
+  },
+  {
+    "question": "What two types of retrieval noise does ACoRN address?",
+    "ground_truth": "Factual error documents (thematically related to the query but containing incorrect information) and irrelevant documents (lacking sufficient information to answer the query).",
+    "sources": [{"doc": "ACoRN.pdf", "pages": [2]}]
+  },
+  {
+    "question": "Which three ODQA benchmark datasets is ACoRN validated on?",
+    "ground_truth": "Natural Questions (NQ), TriviaQA, and PopQA",
+    "sources": [{"doc": "ACoRN.pdf", "pages": [2]}]
+  },
+  {
+    "question": "Which two models are fine-tuned as the ACoRN compressor?",
+    "ground_truth": "Flan-T5-large and T5-large",
+    "sources": [{"doc": "ACoRN.pdf", "pages": [5]}]
+  },
+  {
+    "question": "What does the acronym EXIT stand for?",
+    "ground_truth": "EXtractIve ConText compression",
+    "sources": [{"doc": "EXIT.pdf", "pages": [2]}]
+  },
+  {
+    "question": "What three stages does the EXIT framework operate in?",
+    "ground_truth": "(1) splitting retrieved documents into sentences, (2) performing parallelizable binary Yes/No relevance classification on each sentence while considering its full document context, and (3) recombining selected sentences in their original order.",
+    "sources": [{"doc": "EXIT.pdf", "pages": [2]}]
+  },
+  {
+    "question": "Which datasets does EXIT use for single-hop and multi-hop QA evaluation?",
+    "ground_truth": "Single-hop: Natural Questions (NQ) and TriviaQA (TQA). Multi-hop: HotpotQA (HQA) and 2WikiMultihopQA (2WIKI).",
+    "sources": [{"doc": "EXIT.pdf", "pages": [5]}]
+  },
+  {
+    "question": "Which model does EXIT use as its context-aware relevance classifier/compressor?",
+    "ground_truth": "Gemma-2B-it",
+    "sources": [{"doc": "EXIT.pdf", "pages": [5]}]
+  },
+  {
+    "question": "What does the acronym OSCAR stand for?",
+    "ground_truth": "Online Soft Compression And Reranking",
+    "sources": [{"doc": "OSCAR.pdf", "pages": [1]}]
+  },
+  {
+    "question": "What inference speed-up does OSCAR achieve over standard RAG pipelines?",
+    "ground_truth": "A 2-5x speed-up in inference with minimal to no loss in accuracy, for LLMs ranging from 1B to 24B parameters.",
+    "sources": [{"doc": "OSCAR.pdf", "pages": [1]}]
+  },
+  {
+    "question": "What two compressor backbone architectures does OSCAR propose?",
+    "ground_truth": "OSCAR-N-Layers, headless transformers using the first N layers of the pretrained generator backbone, and OSCAR-llama, which uses a smaller LLM (primarily Llama-1B) as the compressor.",
+    "sources": [{"doc": "OSCAR.pdf", "pages": [3]}]
+  },
+  {
+    "question": "Which six datasets are used to evaluate OSCAR models?",
+    "ground_truth": "Natural Questions, TriviaQA, HotpotQA, ASQA, PopQA, and BIOASQ-12B",
+    "sources": [{"doc": "OSCAR.pdf", "pages": [5]}]
+  },
+  {
+    "question": "What does the acronym Provence stand for?",
+    "ground_truth": "Pruning and Reranking Of retrieVEd relevaNt ContExts",
+    "sources": [{"doc": "Provence.pdf", "pages": [1]}]
+  },
+  {
+    "question": "How does Provence formulate the context pruning task?",
+    "ground_truth": "As binary sequence labeling: a DeBERTa model is fine-tuned to encode the query-context pair and output binary masks used to filter out irrelevant context parts.",
+    "sources": [{"doc": "Provence.pdf", "pages": [3]}]
+  },
+  {
+    "question": "Which LLM generates the silver labels used to train Provence?",
+    "ground_truth": "Llama-3-8B-Instruct",
+    "sources": [{"doc": "Provence.pdf", "pages": [4]}]
+  },
+  {
+    "question": "What pretrained model does Provence use as its base encoder?",
+    "ground_truth": "DeBERTa-v3",
+    "sources": [{"doc": "Provence.pdf", "pages": [6]}]
+  }
+]

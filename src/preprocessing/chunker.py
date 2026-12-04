@@ -52,10 +52,38 @@ class RecursiveChunker:
                     "file_name": file_name,
                     "page_number": page_num,
                     "line": approx_line,
+                    "content_type": "text",
                 }
             )
 
             current_char += len(chunk_content)
+
+        return chunks
+
+    def chunk_page(self, page_data: Dict) -> List[Dict]:
+        """
+        Chunks a page's narrative text normally, and keeps each table
+        detected on the page (see pdf_loader._extract_tables) as its own
+        whole chunk, since splitting a table mid-row destroys it.
+        """
+        chunks = self.chunk_text(page_data.get("text", ""), doc_metadata=page_data)
+
+        file_name = page_data.get("source", "unknown")
+        page_num = page_data.get("page", 0)
+        doc_id = page_data.get("doc_id", file_name)
+
+        for table_markdown in page_data.get("tables", []):
+            chunks.append(
+                {
+                    "chunk_id": f"{doc_id}_p{page_num}_table_{uuid.uuid4().hex[:8]}",
+                    "text": table_markdown,
+                    "doc_id": doc_id,
+                    "file_name": file_name,
+                    "page_number": page_num,
+                    "line": None,
+                    "content_type": "table",
+                }
+            )
 
         return chunks
 
