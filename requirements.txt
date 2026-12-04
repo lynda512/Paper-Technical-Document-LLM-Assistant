@@ -1,6 +1,11 @@
 # Web Interface
 streamlit
 
+# API
+fastapi
+uvicorn[standard]
+python-multipart
+
 # PDF Processing & Ingestion
 pymupdf
 
@@ -12,6 +17,18 @@ numpy
 
 # Vector Database
 chromadb
+
+# LLM Client
+openai
+
+# Evaluation (RAGAS faithfulness / answer relevancy)
+ragas
+langchain_openai
+datasets
+
+# Testing
+pytest
+httpx
 
 # Utilities
 python-dotenv

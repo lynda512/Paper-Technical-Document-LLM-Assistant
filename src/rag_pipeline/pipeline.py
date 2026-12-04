@@ -39,9 +39,10 @@ class RAGPipeline:
         # Capture rich metadata (page numbers, titles) to avoid "reverse-engineered" feel
         metadatas = [
             {
-                "doc_id": c.get("doc_id"), 
+                "doc_id": c.get("doc_id"),
                 "page": c.get("page_number", 0),
-                "source": c.get("file_name", "Unknown")
+                "source": c.get("file_name", "Unknown"),
+                "content_type": c.get("content_type", "text"),
             } for c in chunks
         ]
 
@@ -50,11 +51,13 @@ class RAGPipeline:
         embeddings = self.embedder.embed_texts(texts).tolist()
         self.retriever.add_documents(ids, texts, metadatas, embeddings=embeddings)
 
-    def _format_context(self, docs: List[str], metadatas: List[Dict]) -> str:
+    @staticmethod
+    def _format_context(docs: List[str], metadatas: List[Dict]) -> str:
         """Helper to create traceable context blocks."""
         context_blocks = []
         for text, meta in zip(docs, metadatas):
-            source_info = f"[Source: {meta.get('source')}, Page: {meta.get('page')}]"
+            label = "Table" if meta.get("content_type") == "table" else "Source"
+            source_info = f"[{label}: {meta.get('source')}, Page: {meta.get('page')}]"
             context_blocks.append(f"{source_info}\n{text}")
         return "\n\n---\n\n".join(context_blocks)
 

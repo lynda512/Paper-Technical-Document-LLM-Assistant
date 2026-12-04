@@ -36,6 +36,7 @@ Thumbs.db
 data/raw_papers/
 data/processed/
 data/vector_store/
+data/eval_store/
 
 # Chroma / embedding caches
 chroma/
@@ -51,6 +52,7 @@ cache/
 # Logs and reports generated locally
 logs/
 *.log
+results.csv
 
 # Streamlit & FastAPI runtime
 .streamlit/
@@ -63,14 +65,6 @@ logs/
 .env
 .env.*
 *.secret.*
-# Ignore the virtual environment
-venv/
-env/
-
-# Ignore local vector databases
-data/
-chroma/
-faiss/
 
 # Ignore specific large files
 *.pdf

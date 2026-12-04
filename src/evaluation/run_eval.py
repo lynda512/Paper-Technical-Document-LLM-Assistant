@@ -2,8 +2,8 @@
 run_eval.py - sweep chunk size x retriever, save one results table.
 
 Usage:
-    python run_eval.py --testset testset.json --k 5
-    python run_eval.py --testset testset.json --k 5 --with-generation   # adds Ragas (costs API calls)
+    python -m src.evaluation.run_eval --testset testset.json --k 5
+    python -m src.evaluation.run_eval --testset testset.json --k 5 --with-generation   # adds Ragas (costs API calls)
 
 testset.json format (one entry per question):
 [
@@ -15,32 +15,97 @@ testset.json format (one entry per question):
 ]
 Ground truth is labelled by document + page, NOT chunk id, so it stays valid
 when the chunk size changes.
+
+PDFs referenced by testset.json must live under --papers-dir (default
+data/raw_papers) so build_pipeline() can index them.
 """
 import argparse
 import json
+import shutil
+import sys
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
-# Adjust these two imports to your file names.
-from retrieval_metrics import precision_at_k, recall_at_k, rr_at_k
-from ragas_evaluator import RagasEvaluator
+# Make `src` importable when this script is run directly (python src/evaluation/run_eval.py).
+_PROJECT_ROOT = Path(__file__).resolve().parents[2]
+if str(_PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(_PROJECT_ROOT))
+
+from src.evaluation.retrieval_metrics import precision_at_k, recall_at_k, rr_at_k
+from src.ingestion.pdf_loader import load_pdfs_from_dir
+from src.preprocessing.chunker import RecursiveChunker
+from src.rag_pipeline.pipeline import RAGPipeline, RAGConfig
+from src.llm.prompts import SYSTEM_PROMPT, build_user_prompt
 
 CHUNK_SIZES = [256, 512, 1024]
-RETRIEVERS = ["bm25", "dense", "hybrid"]
+
+# Only "dense" (ChromaRetriever) is wired into RAGPipeline's ingestion today.
+# bm25/hybrid live in src/retrieval/ but aren't connected to the indexing
+# pipeline yet (see README "Future Work") - add them here once they are.
+RETRIEVERS = ["dense"]
 
 
 # ---------------------------------------------------------------------------
-# HOOKS - connect these to your existing RAG project
+# Pipeline wiring - connects the sweep to the real ingestion/retrieval/LLM stack
 # ---------------------------------------------------------------------------
-def build_pipeline(chunk_size: int, retriever_type: str):
+class EvalPipeline:
+    """Adapts RAGPipeline to the .retrieve()/.answer() interface run_config() expects."""
+
+    def __init__(self, chunk_size: int, retriever_type: str, papers_dir: Path, persist_dir: Path):
+        if retriever_type != "dense":
+            raise NotImplementedError(
+                f"retriever_type={retriever_type!r} is not wired up yet; "
+                "only 'dense' (ChromaRetriever) is connected to ingestion."
+            )
+
+        if persist_dir.exists():
+            shutil.rmtree(persist_dir)
+        persist_dir.mkdir(parents=True, exist_ok=True)
+
+        self.rag = RAGPipeline(RAGConfig(
+            embedding_model="sentence-transformers/all-MiniLM-L6-v2",
+            llm_model="llama-3-8b-local",
+            persist_dir=str(persist_dir),
+        ))
+
+        chunker = RecursiveChunker(chunk_size=chunk_size, chunk_overlap=chunk_size // 4)
+        chunks = []
+        for page in load_pdfs_from_dir(papers_dir):
+            chunks.extend(chunker.chunk_page(page))
+        if not chunks:
+            raise RuntimeError(f"No PDF pages found in {papers_dir}; add papers there before running eval.")
+        self.rag.index_chunks(chunks)
+
+    def retrieve(self, question: str, k: int):
+        q_emb = self.rag.embedder.embed_texts([question]).tolist()
+        result = self.rag.retriever.query(q_emb, n_results=k)
+        docs = result["documents"][0]
+        metas = result["metadatas"][0]
+        return [
+            {"text": doc, "doc": meta.get("source"), "pages": [meta.get("page")]}
+            for doc, meta in zip(docs, metas)
+        ]
+
+    def answer(self, question: str, chunks) -> str:
+        context = "\n\n---\n\n".join(
+            f"[Source: {c['doc']}, Page: {c['pages'][0]}]\n{c['text']}" for c in chunks
+        )
+        response = self.rag.llm.chat(
+            system=SYSTEM_PROMPT,
+            messages=[{"role": "user", "content": build_user_prompt(question, context)}],
+        )
+        return response.get("answer", "")
+
+
+def build_pipeline(chunk_size: int, retriever_type: str, papers_dir: Path, store_dir: Path) -> EvalPipeline:
     """
-    Re-index your documents with `chunk_size` and return an object with:
-        .retrieve(question, k) -> list of {"text": str, "doc": str, "pages": [int, ...]}
-        .answer(question, chunks) -> str
-    Replace this with calls into your LangChain / FAISS code.
+    Re-indexes the PDFs in `papers_dir` at `chunk_size` into an isolated
+    Chroma store and returns an EvalPipeline exposing .retrieve()/.answer().
     """
-    raise NotImplementedError("Connect build_pipeline() to your RAG code.")
+    persist_dir = store_dir / f"cs{chunk_size}_{retriever_type}"
+    return EvalPipeline(chunk_size, retriever_type, papers_dir, persist_dir)
 
 
 # ---------------------------------------------------------------------------
@@ -59,8 +124,8 @@ def chunk_to_item(chunk, gt):
     return keys[0] if keys else "unknown"
 
 
-def run_config(testset, chunk_size, retriever_type, k, with_generation, evaluator):
-    pipe = build_pipeline(chunk_size, retriever_type)
+def run_config(testset, chunk_size, retriever_type, k, with_generation, evaluator, papers_dir, store_dir):
+    pipe = build_pipeline(chunk_size, retriever_type, papers_dir, store_dir)
     p, r, rr = [], [], []
     questions, answers, contexts = [], [], []
 
@@ -100,18 +165,25 @@ def main():
     ap.add_argument("--k", type=int, default=5)
     ap.add_argument("--with-generation", action="store_true")
     ap.add_argument("--out", default="results.csv")
+    ap.add_argument("--papers-dir", default="data/raw_papers", help="PDFs referenced by testset.json")
+    ap.add_argument("--store-dir", default="data/eval_store", help="Scratch dir for per-config Chroma stores")
     args = ap.parse_args()
 
     with open(args.testset, encoding="utf-8") as f:
         testset = json.load(f)
 
-    evaluator = RagasEvaluator() if args.with_generation else None
+    evaluator = None
+    if args.with_generation:
+        from src.evaluation.generation_metric import RagasEvaluator
+        evaluator = RagasEvaluator()
+    papers_dir = Path(args.papers_dir)
+    store_dir = Path(args.store_dir)
 
     rows = []
     for cs in CHUNK_SIZES:
         for rt in RETRIEVERS:
             print(f"Running chunk_size={cs}, retriever={rt} ...")
-            rows.append(run_config(testset, cs, rt, args.k, args.with_generation, evaluator))
+            rows.append(run_config(testset, cs, rt, args.k, args.with_generation, evaluator, papers_dir, store_dir))
 
     results = pd.DataFrame(rows).round(3)
     results.to_csv(args.out, index=False)
