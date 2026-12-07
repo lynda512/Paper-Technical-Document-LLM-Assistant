@@ -20,6 +20,7 @@ PDFs referenced by testset.json must live under --papers-dir (default
 data/raw_papers) so build_pipeline() can index them.
 """
 import argparse
+import functools
 import json
 import shutil
 import sys
@@ -36,7 +37,7 @@ if str(_PROJECT_ROOT) not in sys.path:
 from src.evaluation.retrieval_metrics import precision_at_k, recall_at_k, rr_at_k
 from src.ingestion.pdf_loader import load_pdfs_from_dir
 from src.preprocessing.chunker import RecursiveChunker
-from src.rag_pipeline.pipeline import RAGPipeline, RAGConfig
+from src.rag_pipeline.pipeline import DEFAULT_RERANKER, RAGPipeline, RAGConfig
 from src.llm.prompts import SYSTEM_PROMPT, build_user_prompt
 
 CHUNK_SIZES = [256, 512, 1024]
@@ -45,9 +46,15 @@ CHUNK_SIZES = [256, 512, 1024]
 RETRIEVER_CONFIGS = {
     "dense": {"retrieval_mode": "dense"},
     "hybrid": {"retrieval_mode": "hybrid"},
-    "hybrid+rerank": {"retrieval_mode": "hybrid", "reranker_model": "cross-encoder/ms-marco-MiniLM-L-6-v2"},
+    "hybrid+rerank": {"retrieval_mode": "hybrid", "reranker_model": DEFAULT_RERANKER},
 }
 RETRIEVERS = list(RETRIEVER_CONFIGS)
+
+
+@functools.lru_cache(maxsize=None)
+def load_pages(papers_dir: Path):
+    """Parse the PDFs once per run; every chunk size x retriever config reuses the pages."""
+    return tuple(load_pdfs_from_dir(papers_dir))
 
 
 # ---------------------------------------------------------------------------
@@ -73,7 +80,7 @@ class EvalPipeline:
 
         chunker = RecursiveChunker(chunk_size=chunk_size, chunk_overlap=chunk_size // 4)
         chunks = []
-        for page in load_pdfs_from_dir(papers_dir):
+        for page in load_pages(papers_dir):
             chunks.extend(chunker.chunk_page(page))
         if not chunks:
             raise RuntimeError(f"No PDF pages found in {papers_dir}; add papers there before running eval.")
