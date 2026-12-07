@@ -6,7 +6,7 @@ import time
 # Professionalized modules for document ingestion and processing
 from src.ingestion.pdf_loader import load_pdf_pages 
 from src.preprocessing.chunker import RecursiveChunker 
-from src.rag_pipeline.pipeline import RAGPipeline, RAGConfig
+from src.rag_pipeline.pipeline import RAGPipeline, RAGConfig, retrieval_settings_from_env
 
 # --- 1. Configuration & Persistence ---
 st.set_page_config(page_title="AI Engineering Assistant", layout="wide")
@@ -29,8 +29,7 @@ def get_pipeline():
         top_k=4,
         vector_store=os.getenv("VECTOR_STORE", "qdrant"),
         qdrant_url=os.getenv("QDRANT_URL") or None,
-        retrieval_mode=os.getenv("RETRIEVAL_MODE", "dense"),
-        reranker_model=os.getenv("RERANKER_MODEL") or None,
+        **retrieval_settings_from_env(),
     )
     return RAGPipeline(cfg)
 

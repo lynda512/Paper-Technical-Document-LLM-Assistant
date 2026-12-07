@@ -1,14 +1,18 @@
 
 # AI Engineering Assistant for Technical PDFs
 
-This project is a **RAG-based assistant** for research papers and technical documents.  
-Users upload a PDF, the system builds a semantic index with page‑level metadata, and a local LLM generates answers **with explicit source citations**.
+This project is a **RAG-based assistant** for technical documents: regulations, test protocols, specs and papers.  
+Users upload a PDF. The system indexes it with page‑level metadata, retrieves passages with **hybrid search (dense + BM25) on Qdrant plus cross‑encoder reranking**, and a local LLM generates answers **with explicit source citations**.
 
 The goal is to move from a quick RAG demo to a **hardened, observable assistant** that surfaces verifiable insights instead of opaque answers.
 
-**Who it's for:** researchers, students, and engineers who need grounded, citation-backed
-answers out of dense PDFs (papers, specs, internal docs) without manually hunting through
-pages — running fully locally, so documents never leave your machine.
+**Who it's for:** engineers who need grounded, citation-backed answers out of dense PDFs
+without manually hunting through pages. The reference use case is **automotive safety
+regulation**: the retrieval pipeline is evaluated on seven Euro NCAP assessment and test
+protocols (see [Evaluation](#evaluation)). Questions like "What does the CPNCO-50 scenario
+describe?" or "Which impact speed range gives a yellow result in a CCRs test?" depend on exact
+scenario codes, acronyms and thresholds, which is exactly where pure embedding search struggles. Everything runs locally,
+so documents never leave your machine.
 
 ---
 
@@ -46,9 +50,11 @@ See [Getting Started](#getting-started) below for `PYTHONPATH` setup and LLM ser
   - Qdrant vector store (cosine) with idempotent upserts and metadata filtering. Runs embedded (persisted to `data/vector_store`, no server needed) or against a Qdrant server via `QDRANT_URL`.
   - ChromaDB remains available as an alternative backend (`VECTOR_STORE=chroma`); both implement the same retriever interface.
 
--  **Hybrid retrieval with reranking (optional)**  
-  - `RETRIEVAL_MODE=hybrid` runs dense search and BM25 keyword search side by side and merges them with Reciprocal Rank Fusion, so exact terms that embeddings blur (model names, symbols like `P_drop`, numbers) are still found.
-  - `RERANKER_MODEL=cross-encoder/ms-marco-MiniLM-L-6-v2` adds a Hugging Face cross-encoder (PyTorch) that re-scores the fused top-20 candidates before the top-k go to the LLM.
+-  **Hybrid retrieval with reranking (default)**  
+  - Dense search and BM25 keyword search run side by side and are merged with Reciprocal Rank Fusion. This way, exact terms that embeddings blur (acronyms like `AEB C2C` or `LSS`, test codes, thresholds like `TTC 4 s`) are still found.
+  - A Hugging Face cross-encoder (`cross-encoder/ms-marco-MiniLM-L-6-v2`, PyTorch) re-scores the fused top-20 candidates before the top-k go to the LLM.
+  - On the Euro NCAP benchmark this lifts recall@5 from 0.75–0.86 (dense only) to 0.93–0.95. Both stages can be switched off (`RETRIEVAL_MODE=dense`, `RERANKER_MODEL=none`).
+
 -  **Local LLM question answering**  
   - `LLMClient` talks to a locally hosted instruction model (e.g. Llama 3 8B in LM Studio) via HTTP.
   - Prompts built from a system instruction (`SYSTEM_PROMPT`) plus a formatted context containing page‑level citations.
@@ -71,8 +77,13 @@ flowchart TD
     B --> C["Recursive chunking + metadata<br/>RecursiveChunker"]
     C --> D["Embeddings<br/>Embedder → MiniLM"]
     D --> E["Vector store<br/>QdrantRetriever → Qdrant (embedded or server)"]
-    E --> F["Retrieval<br/>top-k by cosine, metadata preserved"]
-    F --> G["Prompt construction<br/>SYSTEM_PROMPT + formatted context"]
+    C --> B2["BM25 keyword index<br/>rebuilt from the vector store"]
+    Q[Question] --> E
+    Q --> B2
+    E --> F["Reciprocal Rank Fusion<br/>dense top-20 + BM25 top-20"]
+    B2 --> F
+    F --> R["Cross-encoder reranker<br/>MiniLM → top-k, metadata preserved"]
+    R --> G["Prompt construction<br/>SYSTEM_PROMPT + formatted context"]
     G --> H["Local LLM<br/>LLMClient → LM Studio / OpenAI-compatible server"]
     H --> I["Streamlit UI or FastAPI<br/>answer + citations"]
 ```
@@ -106,7 +117,8 @@ flowchart TD
 
 - `src/rag_pipeline/pipeline.py`  
   - `RAGConfig`: configuration for embedding model, LLM model id, vector store backend (`qdrant`/`chroma`), store path or Qdrant URL, retrieval mode (`dense`/`hybrid`), optional reranker model, `top_k`, and temperature.
-  - `make_retriever(cfg)`: builds the configured vector store.
+  - `make_retriever(cfg)`: builds the configured vector store, wrapped in `HybridRetriever` for hybrid mode.
+  - `retrieval_settings_from_env()`: the app/API defaults (hybrid + reranker), overridable via `RETRIEVAL_MODE` / `RERANKER_MODEL`.
   - `RAGPipeline.index_chunks(chunks)`: embeds chunks and upserts them into the vector store with full metadata. 
   - `RAGPipeline.answer(question)`:  
     - embeds question → retrieves top‑k chunks → formats traceable context → calls LLM → returns answer, citations, latency, retrieval count.
@@ -220,12 +232,12 @@ Uploaded PDFs persist to `./data` on the host and the vector index lives in the
 curl http://localhost:8000/health
 
 # Upload and index a PDF
-curl -X POST http://localhost:8000/upload -F "file=@data/raw_papers/Provence.pdf"
+curl -X POST http://localhost:8000/upload -F "file=@data/raw_papers/EuroNCAP_AEB_C2C_Test_Protocol_v4.3.1.pdf"
 
 # Ask a question
 curl -X POST http://localhost:8000/ask \
   -H "Content-Type: application/json" \
-  -d '{"question": "What is the main contribution of this paper?"}'
+  -d '{"question": "Which car-to-car scenarios does the AEB C2C protocol test?"}'
 
 # Clear the vector store
 curl -X DELETE http://localhost:8000/clear
@@ -245,48 +257,106 @@ file read by `docker-compose.yml`, or via `docker run -e`):
 | `LLM_MODEL_NAME` | `meta-llama-3-8b-instruct` | Model name passed in chat requests |
 | `EMBEDDING_MODEL` | `sentence-transformers/all-MiniLM-L6-v2` | Embedding model |
 | `TOP_K` | `4` | Number of chunks retrieved per question |
+| `VECTOR_STORE` | `qdrant` | `qdrant` or `chroma` |
+| `QDRANT_URL` | `http://qdrant:6333` (compose) | Qdrant server; unset = embedded Qdrant in `data/vector_store` |
+| `RETRIEVAL_MODE` | `hybrid` | `hybrid` (dense + BM25 + RRF) or `dense` |
+| `RERANKER_MODEL` | `cross-encoder/ms-marco-MiniLM-L-6-v2` | Cross-encoder for hybrid mode; `none` disables reranking |
 
 ---
 
 ## Evaluation
 
-`src/evaluation/run_eval.py` sweeps chunk size against a small hand-labeled test
-set (`data/testset.json`, 20 questions across 5 papers in `data/raw_papers`),
-re-indexing the documents at each chunk size and measuring retrieval quality
-with precision/recall/MRR@k (`src/evaluation/retrieval_metrics.py`).
+### Benchmark: Euro NCAP protocols
+
+The retrieval pipeline is benchmarked on seven Euro NCAP documents (≈230 pages):
+the Overall Rating, Safety Assist, VRU, Child Occupant Protection and Far Side
+assessment protocols, plus the AEB Car-to-Car and AEB LSS/VRU test protocols.
+The PDFs are copyrighted and not committed, so a script fetches the exact versions
+the labels were written against:
 
 ```
-python -m src.evaluation.run_eval --testset data/testset.json --k 5
+python scripts/download_euroncap.py          # → data/raw_papers/
 ```
 
-The sweep compares chunk sizes × retriever setups (`dense`, `hybrid`,
-`hybrid+rerank`); restrict it with e.g. `--retrievers dense hybrid`.
+`data/testset_euroncap.json` holds **47 questions**, each labelled with the
+document and page(s) that contain the answer. Each question carries a tag for
+its type: plain lookups (26), paraphrased questions (9), table lookups (6), and
+acronym or code questions such as `CPNCO-50`, `EPTa` or `TB012` (6). Every page
+label was checked programmatically against the PDF text.
 
-Retrieval-only results (dense/Chroma retriever, k=5; measured before hybrid retrieval was added):
+### Method
 
-| chunk_size | precision@5 | recall@5 | mrr@5 | n_questions |
+`src/evaluation/run_eval.py` re-indexes the documents for each chunk size × retriever
+setup and measures whether the labelled page shows up in the top-k results
+(precision/recall/MRR@k, `src/evaluation/retrieval_metrics.py`):
+
+```
+python -m src.evaluation.run_eval --testset data/testset_euroncap.json --k 5
+```
+
+Restrict the sweep with e.g. `--retrievers dense hybrid`. The three setups are:
+
+- `dense`: Qdrant cosine search on MiniLM embeddings
+- `hybrid`: dense top-20 + BM25 top-20, fused with RRF
+- `hybrid+rerank`: hybrid, with the fused pool re-scored by the MiniLM cross-encoder
+
+### Results (k = 5)
+
+| chunk_size | retriever | precision@5 | recall@5 | mrr@5 |
 |---|---|---|---|---|
-| 256  | 0.11 | 0.55 | 0.381 | 20 |
-| 512  | 0.05 | 0.25 | 0.167 | 20 |
-| 1024 | 0.05 | 0.25 | 0.114 | 20 |
+| 256  | dense         | 0.174 | 0.819 | 0.683 |
+| 256  | hybrid        | 0.174 | 0.830 | 0.729 |
+| 256  | hybrid+rerank | 0.200 | 0.936 | 0.798 |
+| 512  | dense         | 0.183 | 0.862 | 0.683 |
+| 512  | hybrid        | 0.191 | 0.915 | 0.771 |
+| 512  | hybrid+rerank | 0.196 | 0.926 | 0.809 |
+| 1024 | dense         | 0.157 | 0.745 | 0.650 |
+| 1024 | hybrid        | 0.191 | 0.904 | 0.707 |
+| **1024** | **hybrid+rerank** | **0.200** | **0.947** | **0.824** |
 
-Smaller chunks retrieve the correct page more reliably: at chunk_size 256,
-more distinct chunks fit into the top-5 results, so the passage containing
-the answer is less likely to get crowded out by a larger neighboring chunk.
-Based on this, **256 is the recommended `chunk_size`** for this document set,
-trading off some context length per chunk for retrieval accuracy.
+**Findings**
+
+- **Hybrid + reranking wins at every chunk size.** Compared with dense search,
+  recall@5 rises by 0.06–0.20 and MRR@5 by 0.12–0.17. Dense search misses the
+  correct page for about 1 question in 6; the full pipeline misses it for about
+  1 in 20. This is why hybrid + reranking is the default.
+- **BM25 matters most with large chunks.** At chunk size 1024, adding BM25 alone
+  lifts recall from 0.745 to 0.904. A large chunk mixes several topics, which
+  dilutes its embedding, but an exact term like a scenario code still matches.
+- **The reranker mainly improves ordering.** It moves the right page closer to
+  rank 1 (MRR +0.04–0.12 over hybrid) and recovers the remaining misses at 256.
+- **Precision@5 is capped near 0.2**, because most questions have a single
+  correct page among five results. It is not a useful signal here.
+
+**Caveats**
+
+- 47 questions is small: one question is worth about 0.02 recall. The gap between
+  dense and hybrid+rerank (5–9 questions) is solid, but differences of about 0.01,
+  such as hybrid vs hybrid+rerank at 512, are noise.
+- The questions were written from the PDF text and often reuse the documents'
+  exact wording. That may favour BM25 compared with real user phrasing. The
+  `paraphrase` tag allows that subset to be checked separately.
+- The results come from a single run on CPU. The reranker adds about 200–400 ms
+  per query, which is small next to local LLM generation.
+
+The original benchmark on five RAG research papers (`data/testset.json`, 20
+questions, dense only) is kept for reference. It is superseded by the Euro NCAP
+benchmark, which has more questions and checked labels.
+
+### Generation quality
 
 Passing `--with-generation` additionally scores faithfulness and answer
 relevancy via `RagasEvaluator` (`src/evaluation/generation_metric.py`), using
-GPT-4o-mini as an LLM judge — this requires an `OPENAI_API_KEY` and incurs
-API costs, so it wasn't run for the results above.
+GPT-4o-mini as an LLM judge. This needs an `OPENAI_API_KEY` and incurs API
+costs, so it wasn't run for the results above.
 
 ---
 
 ## Design Choices & Limitations
 
 - **Local‑first**: The system is designed to work with a locally hosted LLM, which improves data privacy but shifts responsibility for hardware/latency to the user.
-- **Dense retrieval by default**: Hybrid retrieval and reranking are implemented but opt-in (`RETRIEVAL_MODE`, `RERANKER_MODEL`) until the retrieval ablation shows they pay off on this document set. The reranker adds roughly 200–400 ms per query on CPU.
+- **Hybrid + reranking by default**: chosen from the measured ablation, not by assumption (see [Evaluation](#evaluation)). The cost is roughly 200–400 ms per query for the reranker on CPU, plus loading a second model at startup. `RERANKER_MODEL=none` or `RETRIEVAL_MODE=dense` trade accuracy for speed.
+- **Chunk size not yet unified**: the app and API chunk at 800 characters, while the benchmark swept 256/512/1024. With hybrid + reranking, 512 and 1024 score within noise of each other.
 - **In-memory BM25 index**: rebuilt from the vector store on startup and on every upload; fine for a few thousand chunks, but it should move out of application memory to scale.  
 - **Page‑level, not sentence‑level citations**: Metadata tracks pages and file names; within‑page highlighting is not yet implemented.  
 - **Table detection is heuristic**: PyMuPDF's table finder works well on simple bordered tables but can miss or fragment complex multi-row-group tables, and occasionally misfires on figures/charts. Detections with fewer than 2 rows or columns are filtered out, but this is not a full layout-analysis solution — verify table-derived answers (tagged `Table` in citations) against the source.
@@ -298,7 +368,8 @@ These constraints are documented deliberately to encourage **trustworthy use** a
 
 ## Future Work
 
-- Run the dense vs. hybrid vs. hybrid+rerank ablation (`--retrievers`) and pick the default from the results.  
+- Report the benchmark per question type (acronym / table / paraphrase) and grow the testset with questions written by people other than the indexer.
+- Use a single configured chunk size across the app, the API and the evaluation.  
 - Implement confidence scoring (e.g. based on similarity scores) and display it alongside answers.  
 - Run the RAGAS faithfulness/answer-relevancy sweep (`--with-generation`) now that retrieval-only evaluation is in place, once an OpenAI-compatible judge budget is available.  
 - Support multiple document collections (e.g. “papers”, “ESG reports”, “internal policies”) with simple filters in the UI.

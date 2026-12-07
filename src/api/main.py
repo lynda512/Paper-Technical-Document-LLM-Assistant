@@ -8,7 +8,7 @@ from pydantic import BaseModel
 
 from src.ingestion.pdf_loader import load_pdf_pages
 from src.preprocessing.chunker import RecursiveChunker
-from src.rag_pipeline.pipeline import RAGConfig, RAGPipeline
+from src.rag_pipeline.pipeline import RAGConfig, RAGPipeline, retrieval_settings_from_env
 
 DATA_DIR = Path(os.getenv("DATA_DIR", "data"))
 RAW_DIR = DATA_DIR / "raw_papers"
@@ -35,8 +35,7 @@ def get_pipeline() -> RAGPipeline:
             top_k=int(os.getenv("TOP_K", "4")),
             vector_store=os.getenv("VECTOR_STORE", "qdrant"),
             qdrant_url=os.getenv("QDRANT_URL") or None,
-            retrieval_mode=os.getenv("RETRIEVAL_MODE", "dense"),
-            reranker_model=os.getenv("RERANKER_MODEL") or None,
+            **retrieval_settings_from_env(),
         )
         _pipeline = RAGPipeline(cfg)
     return _pipeline
