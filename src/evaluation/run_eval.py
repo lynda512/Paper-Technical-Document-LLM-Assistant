@@ -41,7 +41,7 @@ from src.llm.prompts import SYSTEM_PROMPT, build_user_prompt
 
 CHUNK_SIZES = [256, 512, 1024]
 
-# Only "dense" (ChromaRetriever) is wired into RAGPipeline's ingestion today.
+# Only "dense" (the pipeline's vector store, Qdrant by default) is wired into RAGPipeline's ingestion today.
 # bm25/hybrid live in src/retrieval/ but aren't connected to the indexing
 # pipeline yet (see README "Future Work") - add them here once they are.
 RETRIEVERS = ["dense"]
@@ -57,7 +57,7 @@ class EvalPipeline:
         if retriever_type != "dense":
             raise NotImplementedError(
                 f"retriever_type={retriever_type!r} is not wired up yet; "
-                "only 'dense' (ChromaRetriever) is connected to ingestion."
+                "only 'dense' (the pipeline's vector store) is connected to ingestion."
             )
 
         if persist_dir.exists():

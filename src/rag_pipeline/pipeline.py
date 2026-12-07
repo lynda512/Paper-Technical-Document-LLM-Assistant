@@ -4,7 +4,6 @@ import time
 import logging
 
 from src.embeddings.embedder import Embedder
-from src.retrieval.retriever import ChromaRetriever
 from src.llm.client import LLMClient
 from src.llm.prompts import SYSTEM_PROMPT, build_user_prompt
 
@@ -18,12 +17,27 @@ class RAGConfig:
     llm_model: str
     persist_dir: str
     top_k: int = 5
-    llm_temperature: float = 0.0 
+    llm_temperature: float = 0.0
+    # "qdrant" (default) or "chroma". With qdrant_url set, Qdrant runs as a server;
+    # otherwise it runs embedded and persists to persist_dir.
+    vector_store: str = "qdrant"
+    qdrant_url: Optional[str] = None
+
+
+def make_retriever(cfg: RAGConfig):
+    """Build the vector store named in cfg.vector_store. Both expose the same interface."""
+    if cfg.vector_store == "qdrant":
+        from src.retrieval.qdrant_retriever import QdrantRetriever
+        return QdrantRetriever(persist_dir=cfg.persist_dir, url=cfg.qdrant_url)
+    if cfg.vector_store == "chroma":
+        from src.retrieval.retriever import ChromaRetriever
+        return ChromaRetriever(persist_dir=cfg.persist_dir)
+    raise ValueError(f"Unknown vector_store {cfg.vector_store!r}; expected 'qdrant' or 'chroma'.")
 
 class RAGPipeline:
     def __init__(self, cfg: RAGConfig):
         self.embedder = Embedder(cfg.embedding_model)
-        self.retriever = ChromaRetriever(persist_dir=cfg.persist_dir)
+        self.retriever = make_retriever(cfg)
         self.llm = LLMClient(cfg.llm_model)
         self.top_k = cfg.top_k
         self.temperature = cfg.llm_temperature

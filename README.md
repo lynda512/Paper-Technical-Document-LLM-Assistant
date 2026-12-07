@@ -41,9 +41,10 @@ See [Getting Started](#getting-started) below for `PYTHONPATH` setup and LLM ser
   - Detects tables on each page (`pdf_loader._extract_tables`, via PyMuPDF's table finder) and converts them to markdown, preserving row/column structure that plain text extraction would flatten.
   - `RecursiveChunker.chunk_page()` keeps each detected table as its own whole chunk instead of splitting it mid-row, so results tables, spec sheets, and comparison tables stay queryable.
 
--  **Semantic retrieval over ChromaDB**  
+-  **Semantic retrieval over Qdrant**  
   - Embeddings via `sentence-transformers/all-MiniLM-L6-v2`.
-  - Persistent ChromaDB index (HNSW cosine) with upsert and metadata filtering for future extensions.
+  - Qdrant vector store (cosine) with idempotent upserts and metadata filtering. Runs embedded (persisted to `data/vector_store`, no server needed) or against a Qdrant server via `QDRANT_URL`.
+  - ChromaDB remains available as an alternative backend (`VECTOR_STORE=chroma`); both implement the same retriever interface.
 -  **Local LLM question answering**  
   - `LLMClient` talks to a locally hosted instruction model (e.g. Llama 3 8B in LM Studio) via HTTP.
   - Prompts built from a system instruction (`SYSTEM_PROMPT`) plus a formatted context containing page‑level citations.
@@ -65,7 +66,7 @@ flowchart TD
     A[PDF upload] --> B["Page-wise parsing<br/>pdf_loader.load_pdf_pages"]
     B --> C["Recursive chunking + metadata<br/>RecursiveChunker"]
     C --> D["Embeddings<br/>Embedder → MiniLM"]
-    D --> E["Vector store<br/>ChromaRetriever → Chroma PersistentClient"]
+    D --> E["Vector store<br/>QdrantRetriever → Qdrant (embedded or server)"]
     E --> F["Retrieval<br/>top-k by cosine, metadata preserved"]
     F --> G["Prompt construction<br/>SYSTEM_PROMPT + formatted context"]
     G --> H["Local LLM<br/>LLMClient → LM Studio / OpenAI-compatible server"]
@@ -83,9 +84,10 @@ flowchart TD
 
 - `src/embeddings/embedder.py`  
   - Wraps `sentence-transformers` to embed lists of texts for both documents and queries.
+- `src/retrieval/qdrant_retriever.py`  
+  - `QdrantRetriever` (default): Qdrant client with `add_documents()` (idempotent upsert), metadata‑filtered `query()`, `clear()` and `close()`.
 - `src/retrieval/retriever.py`  
-  - `ChromaRetriever`: persistent Chroma client with `upsert` and metadata‑aware `query()`.
-  - Can format results into a context string with built‑in source annotations.
+  - `ChromaRetriever`: the same interface on a persistent Chroma client, selectable with `VECTOR_STORE=chroma`.
 
 - `src/llm/prompts.py`  
   - `SYSTEM_PROMPT`: instructs the model to answer *only* from the provided context and to stay concise.  
@@ -95,8 +97,9 @@ flowchart TD
   - `LLMClient`: HTTP client for a local LLM endpoint (e.g. LM Studio), returning structured responses used by the pipeline.
 
 - `src/rag_pipeline/pipeline.py`  
-  - `RAGConfig`: configuration for embedding model, LLM model id, vector store path, `top_k`, and temperature.
-  - `RAGPipeline.index_chunks(chunks)`: embeds chunks and upserts them into Chroma with full metadata. 
+  - `RAGConfig`: configuration for embedding model, LLM model id, vector store backend (`qdrant`/`chroma`), store path or Qdrant URL, `top_k`, and temperature.
+  - `make_retriever(cfg)`: builds the configured vector store.
+  - `RAGPipeline.index_chunks(chunks)`: embeds chunks and upserts them into the vector store with full metadata. 
   - `RAGPipeline.answer(question)`:  
     - embeds question → retrieves top‑k chunks → formats traceable context → calls LLM → returns answer, citations, latency, retrieval count.
 
@@ -119,7 +122,7 @@ Requirements include:
 
 - `streamlit`
 - `sentence-transformers`
-- `chromadb`
+- `qdrant-client` (and `chromadb` for the alternative backend)
 - `requests` (or `httpx` depending on your LLM client)
 - `pymupdf` (for PDF parsing)
 
@@ -161,7 +164,7 @@ Open the printed URL (typically `http://localhost:8501`).
 
 1. **Upload a PDF**  
    - Use the file uploader in the main page to upload a research paper or technical report.  
-   - The app parses it page‑wise, chunks text with metadata, and indexes all chunks into Chroma.
+   - The app parses it page‑wise, chunks text with metadata, and indexes all chunks into the vector store.
 2. **Ask a question**  
    - Enter a question such as “What is the main contribution of this paper?” or “How do they evaluate their method?”.  
    - Click **Generate Insight** to run retrieval + generation.
@@ -172,7 +175,7 @@ Open the printed URL (typically `http://localhost:8501`).
    - At the bottom, check metrics: `Latency` and `Evidence Count`.
 
 4. **Maintenance**  
-   - Use the sidebar button **Clear Vector Database** to wipe the Chroma index if you want to start fresh with different documents.
+   - Use the sidebar button **Clear Vector Database** to wipe the vector index if you want to start fresh with different documents.
 
 ---
 
@@ -197,9 +200,10 @@ only to `127.0.0.1` by default.
 docker compose up --build
 ```
 
-That's it — this builds the image and starts the API on `http://localhost:8000`.
-Uploaded PDFs and the Chroma index persist to `./data` on the host via a
-volume mount, so they survive container restarts.
+That's it — this builds the image and starts the API on `http://localhost:8000`,
+plus a Qdrant server on `http://localhost:6333` (dashboard at `/dashboard`).
+Uploaded PDFs persist to `./data` on the host and the vector index lives in the
+`qdrant_storage` Docker volume, so both survive container restarts.
 
 ### 3. Use the API
 

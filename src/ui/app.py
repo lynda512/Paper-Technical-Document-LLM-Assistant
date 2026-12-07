@@ -1,7 +1,7 @@
+import os
 import streamlit as st
 from pathlib import Path
 import time
-import shutil
 
 # Professionalized modules for document ingestion and processing
 from src.ingestion.pdf_loader import load_pdf_pages 
@@ -26,7 +26,9 @@ def get_pipeline():
         # Points to the Llama 3 8B Instruct model running in LM Studio
         llm_model="llama-3-8b-local", 
         persist_dir=str(PERSIST_DIR),
-        top_k=4 
+        top_k=4,
+        vector_store=os.getenv("VECTOR_STORE", "qdrant"),
+        qdrant_url=os.getenv("QDRANT_URL") or None,
     )
     return RAGPipeline(cfg)
 
@@ -38,17 +40,17 @@ chunker = RecursiveChunker(chunk_size=800, chunk_overlap=150)
 with st.sidebar:
     st.header("System Status")
     st.info("LLM: Llama 3 8B (via Local Inference)")
-    st.success("Vector Store: Persistent ChromaDB")
+    st.success(f"Vector Store: {pipeline.retriever.__class__.__name__.replace('Retriever', '')}")
     st.markdown("---")
     
     # Feature to prevent stale data collisions
     if st.button("Clear Vector Database"):
-        if PERSIST_DIR.exists():
-            shutil.rmtree(PERSIST_DIR)
-            PERSIST_DIR.mkdir(parents=True, exist_ok=True)
-            st.warning("Database cleared. Please re-upload your document.")
-            time.sleep(1)
-            st.rerun()
+        # Drop the indexed chunks through the client: deleting the folder under an
+        # open client leaves it pointing at a vanished store (and fails on Windows).
+        pipeline.retriever.clear()
+        st.warning("Database cleared. Please re-upload your document.")
+        time.sleep(1)
+        st.rerun()
 
 # --- 3. Main Interface & Ingestion ---
 st.title("📄 Paper Technical Document Assistant")

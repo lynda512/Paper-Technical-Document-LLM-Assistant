@@ -49,6 +49,18 @@ class ChromaRetriever:
             where=filter_dict, # Allows filtering by 'page_number' or 'document_type'
         )
 
+    def count(self) -> int:
+        return self.collection.count()
+
+    def clear(self) -> None:
+        """Delete every indexed chunk, keeping an empty collection."""
+        name, metadata = self.collection.name, self.collection.metadata
+        self.client.delete_collection(name)
+        self.collection = self.client.get_or_create_collection(name=name, metadata=metadata)
+
+    def close(self) -> None:
+        """No-op: Chroma's PersistentClient has no explicit close. Kept for interface parity."""
+
     def get_context_with_sources(self, results: Dict) -> str:
         """
         Formats results for the LLM. 

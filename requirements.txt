@@ -15,7 +15,8 @@ transformers
 sentence-transformers
 numpy
 
-# Vector Database
+# Vector Database (Qdrant is the default; Chroma stays selectable via VECTOR_STORE=chroma)
+qdrant-client
 chromadb
 
 # LLM Client

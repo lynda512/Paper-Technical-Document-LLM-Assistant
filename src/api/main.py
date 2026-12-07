@@ -33,6 +33,8 @@ def get_pipeline() -> RAGPipeline:
             llm_model=os.getenv("LLM_MODEL", "llama-3-8b-local"),
             persist_dir=str(PERSIST_DIR),
             top_k=int(os.getenv("TOP_K", "4")),
+            vector_store=os.getenv("VECTOR_STORE", "qdrant"),
+            qdrant_url=os.getenv("QDRANT_URL") or None,
         )
         _pipeline = RAGPipeline(cfg)
     return _pipeline
@@ -97,8 +99,15 @@ def ask_question(payload: AskRequest):
 @app.delete("/clear")
 def clear_vector_store():
     global _pipeline
+    if _pipeline is not None:
+        retriever = _pipeline.retriever
+        if getattr(retriever, "is_remote", False):
+            retriever.clear()  # a Qdrant server keeps its data outside PERSIST_DIR
+        # Release the client before deleting its files: embedded Qdrant holds file
+        # locks, and Windows refuses to delete locked files.
+        retriever.close()
     if PERSIST_DIR.exists():
         shutil.rmtree(PERSIST_DIR)
     PERSIST_DIR.mkdir(parents=True, exist_ok=True)
-    _pipeline = None  # force re-init (and a fresh Chroma client) on next request
+    _pipeline = None  # force re-init (and a fresh vector store client) on next request
     return {"status": "cleared"}

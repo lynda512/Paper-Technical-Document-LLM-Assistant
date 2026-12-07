@@ -82,3 +82,20 @@ def test_clear_resets_vector_store(client):
     assert resp.json() == {"status": "cleared"}
     assert api_main.PERSIST_DIR.exists()
     assert not (api_main.PERSIST_DIR / "dummy.txt").exists()
+
+
+def test_clear_releases_embedded_qdrant_before_deleting_files(client):
+    from src.retrieval.qdrant_retriever import QdrantRetriever
+
+    retriever = QdrantRetriever(persist_dir=str(api_main.PERSIST_DIR))
+    retriever.add_documents(["a"], ["text"], [{"source": "a.pdf"}], embeddings=[[1.0, 0.0]])
+    fake_pipeline = MagicMock()
+    fake_pipeline.retriever = retriever
+    api_main._pipeline = fake_pipeline
+
+    resp = client.delete("/clear")
+
+    assert resp.status_code == 200
+    assert api_main.PERSIST_DIR.exists()
+    assert not any(api_main.PERSIST_DIR.iterdir())
+    assert api_main._pipeline is None
