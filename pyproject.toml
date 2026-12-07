@@ -1,24 +1,27 @@
+[build-system]
+requires = ["setuptools>=64", "wheel"]
+build-backend = "setuptools.build_meta"
+
 [project]
 name = "paper-llm-assistant"
 version = "0.1.0"
 description = "RAG-based LLM assistant for research papers"
 requires-python = ">=3.10"
-[tool.setuptools.packages.find]
-where = ["src"]
 dependencies = [
-  "pymupdf",
-  "sentence-transformers",
-  "faiss-cpu; platform_system!='Windows'",
-  "chromadb",
-  "openai",
-  "python-dotenv",
-  "fastapi",
-  "uvicorn[standard]",
-  "pydantic",
-  "tqdm",
-  "numpy",
-  "pandas",
+  "pymupdf", "sentence-transformers", "torch", "transformers",
+  "chromadb", "qdrant-client", "rank-bm25",
+  "openai", "python-dotenv",
+  "fastapi", "uvicorn[standard]", "python-multipart", "pydantic",
+  "streamlit", "tqdm", "numpy", "pandas",
 ]
+
+[project.optional-dependencies]
+eval = ["ragas", "langchain-openai", "datasets"]
+dev = ["pytest", "httpx"]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["src*"]
 
 [tool.pytest.ini_options]
 pythonpath = ["."]
