@@ -45,6 +45,10 @@ See [Getting Started](#getting-started) below for `PYTHONPATH` setup and LLM ser
   - Embeddings via `sentence-transformers/all-MiniLM-L6-v2`.
   - Qdrant vector store (cosine) with idempotent upserts and metadata filtering. Runs embedded (persisted to `data/vector_store`, no server needed) or against a Qdrant server via `QDRANT_URL`.
   - ChromaDB remains available as an alternative backend (`VECTOR_STORE=chroma`); both implement the same retriever interface.
+
+-  **Hybrid retrieval with reranking (optional)**  
+  - `RETRIEVAL_MODE=hybrid` runs dense search and BM25 keyword search side by side and merges them with Reciprocal Rank Fusion, so exact terms that embeddings blur (model names, symbols like `P_drop`, numbers) are still found.
+  - `RERANKER_MODEL=cross-encoder/ms-marco-MiniLM-L-6-v2` adds a Hugging Face cross-encoder (PyTorch) that re-scores the fused top-20 candidates before the top-k go to the LLM.
 -  **Local LLM question answering**  
   - `LLMClient` talks to a locally hosted instruction model (e.g. Llama 3 8B in LM Studio) via HTTP.
   - Prompts built from a system instruction (`SYSTEM_PROMPT`) plus a formatted context containing page‑level citations.
@@ -88,6 +92,10 @@ flowchart TD
   - `QdrantRetriever` (default): Qdrant client with `add_documents()` (idempotent upsert), metadata‑filtered `query()`, `clear()` and `close()`.
 - `src/retrieval/retriever.py`  
   - `ChromaRetriever`: the same interface on a persistent Chroma client, selectable with `VECTOR_STORE=chroma`.
+- `src/retrieval/hybrid.py`  
+  - `HybridRetriever`: wraps either vector store; dense + BM25 candidates → RRF → optional reranker. Same interface, so the pipeline is unchanged. Its BM25 index is rebuilt from the vector store on startup.
+- `src/retrieval/bm25.py`, `src/retrieval/fusion.py`, `src/retrieval/reranker.py`  
+  - `BM25Retriever` (keyword search), `reciprocal_rank_fusion()`, and `CrossEncoderReranker` (`transformers` sequence-classification model).
 
 - `src/llm/prompts.py`  
   - `SYSTEM_PROMPT`: instructs the model to answer *only* from the provided context and to stay concise.  
@@ -97,7 +105,7 @@ flowchart TD
   - `LLMClient`: HTTP client for a local LLM endpoint (e.g. LM Studio), returning structured responses used by the pipeline.
 
 - `src/rag_pipeline/pipeline.py`  
-  - `RAGConfig`: configuration for embedding model, LLM model id, vector store backend (`qdrant`/`chroma`), store path or Qdrant URL, `top_k`, and temperature.
+  - `RAGConfig`: configuration for embedding model, LLM model id, vector store backend (`qdrant`/`chroma`), store path or Qdrant URL, retrieval mode (`dense`/`hybrid`), optional reranker model, `top_k`, and temperature.
   - `make_retriever(cfg)`: builds the configured vector store.
   - `RAGPipeline.index_chunks(chunks)`: embeds chunks and upserts them into the vector store with full metadata. 
   - `RAGPipeline.answer(question)`:  
@@ -251,7 +259,10 @@ with precision/recall/MRR@k (`src/evaluation/retrieval_metrics.py`).
 python -m src.evaluation.run_eval --testset data/testset.json --k 5
 ```
 
-Retrieval-only results (dense/Chroma retriever, k=5):
+The sweep compares chunk sizes × retriever setups (`dense`, `hybrid`,
+`hybrid+rerank`); restrict it with e.g. `--retrievers dense hybrid`.
+
+Retrieval-only results (dense/Chroma retriever, k=5; measured before hybrid retrieval was added):
 
 | chunk_size | precision@5 | recall@5 | mrr@5 | n_questions |
 |---|---|---|---|---|
@@ -275,7 +286,8 @@ API costs, so it wasn't run for the results above.
 ## Design Choices & Limitations
 
 - **Local‑first**: The system is designed to work with a locally hosted LLM, which improves data privacy but shifts responsibility for hardware/latency to the user.
-- **Semantic‑only retrieval (for now)**: Retrieval uses cosine similarity over MiniLM embeddings; hybrid retrieval (BM25 + semantic) can be added as a future extension.  
+- **Dense retrieval by default**: Hybrid retrieval and reranking are implemented but opt-in (`RETRIEVAL_MODE`, `RERANKER_MODEL`) until the retrieval ablation shows they pay off on this document set. The reranker adds roughly 200–400 ms per query on CPU.
+- **In-memory BM25 index**: rebuilt from the vector store on startup and on every upload; fine for a few thousand chunks, but it should move out of application memory to scale.  
 - **Page‑level, not sentence‑level citations**: Metadata tracks pages and file names; within‑page highlighting is not yet implemented.  
 - **Table detection is heuristic**: PyMuPDF's table finder works well on simple bordered tables but can miss or fragment complex multi-row-group tables, and occasionally misfires on figures/charts. Detections with fewer than 2 rows or columns are filtered out, but this is not a full layout-analysis solution — verify table-derived answers (tagged `Table` in citations) against the source.
 - **Model quality**: Answer quality depends heavily on the local model; small models can hallucinate, especially on very technical content.
@@ -286,7 +298,7 @@ These constraints are documented deliberately to encourage **trustworthy use** a
 
 ## Future Work
 
-- Add keyword/BM25 search and re‑ranking to improve retrieval on long, noisy documents.  
+- Run the dense vs. hybrid vs. hybrid+rerank ablation (`--retrievers`) and pick the default from the results.  
 - Implement confidence scoring (e.g. based on similarity scores) and display it alongside answers.  
 - Run the RAGAS faithfulness/answer-relevancy sweep (`--with-generation`) now that retrieval-only evaluation is in place, once an OpenAI-compatible judge budget is available.  
 - Support multiple document collections (e.g. “papers”, “ESG reports”, “internal policies”) with simple filters in the UI.

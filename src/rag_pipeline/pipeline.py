@@ -22,10 +22,31 @@ class RAGConfig:
     # otherwise it runs embedded and persists to persist_dir.
     vector_store: str = "qdrant"
     qdrant_url: Optional[str] = None
+    # "dense" (vector store only) or "hybrid" (dense + BM25, fused with RRF).
+    retrieval_mode: str = "dense"
+    # Cross-encoder applied to the hybrid candidate pool; None disables reranking.
+    reranker_model: Optional[str] = None
+    candidate_k: int = 20  # candidates each first-stage retriever contributes in hybrid mode
 
 
 def make_retriever(cfg: RAGConfig):
-    """Build the vector store named in cfg.vector_store. Both expose the same interface."""
+    """Build the configured retriever. All variants expose the same interface."""
+    store = _make_vector_store(cfg)
+    if cfg.retrieval_mode == "dense":
+        if cfg.reranker_model:
+            raise ValueError("reranker_model needs retrieval_mode='hybrid'.")
+        return store
+    if cfg.retrieval_mode == "hybrid":
+        from src.retrieval.hybrid import HybridRetriever
+        reranker = None
+        if cfg.reranker_model:
+            from src.retrieval.reranker import CrossEncoderReranker
+            reranker = CrossEncoderReranker(cfg.reranker_model)
+        return HybridRetriever(store, reranker=reranker, candidate_k=cfg.candidate_k)
+    raise ValueError(f"Unknown retrieval_mode {cfg.retrieval_mode!r}; expected 'dense' or 'hybrid'.")
+
+
+def _make_vector_store(cfg: RAGConfig):
     if cfg.vector_store == "qdrant":
         from src.retrieval.qdrant_retriever import QdrantRetriever
         return QdrantRetriever(persist_dir=cfg.persist_dir, url=cfg.qdrant_url)
@@ -37,6 +58,7 @@ def make_retriever(cfg: RAGConfig):
 class RAGPipeline:
     def __init__(self, cfg: RAGConfig):
         self.embedder = Embedder(cfg.embedding_model)
+        self.cfg = cfg
         self.retriever = make_retriever(cfg)
         self.llm = LLMClient(cfg.llm_model)
         self.top_k = cfg.top_k
@@ -85,8 +107,9 @@ class RAGPipeline:
         q_emb = self.embedder.embed_texts([question]).tolist()
         query_result = self.retriever.query(
             q_emb, 
-            n_results=self.top_k, 
-            filter_dict=filter_dict
+            n_results=self.top_k,
+            filter_dict=filter_dict,
+            query_text=question,  # used by hybrid retrieval's BM25 side
         )
         
         docs = query_result["documents"][0]

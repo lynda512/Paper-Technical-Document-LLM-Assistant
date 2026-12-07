@@ -1,28 +1,67 @@
-from transformers import AutoToknizer, AutoModelForSequenceClassification
+import logging
+from dataclasses import replace
+from typing import List, Optional
+
 import torch
+from transformers import AutoModelForSequenceClassification, AutoTokenizer
+
+from src.retrieval.types import SearchResult
+
+logger = logging.getLogger(__name__)
+
+DEFAULT_RERANKER = "cross-encoder/ms-marco-MiniLM-L-6-v2"
+
 
 class CrossEncoderReranker:
-  def __init__(self, model_name="Alibaba-NLP/gte-reranker-modernbert-base"):
-    self.tokenizer= AutoTokenizer.from_pretrained(model_name)
-    self.model=AutoModelForSequenceClassification.from_pretrained(model_name, device_map="auto")
-    self.model.eval
-  def rerank(slef, query:str, condidates:list[dict], top_k : int=4) ->list[dict]:
-        """
-        candidates: list of dicts with at least a 'text' key
-        (your fused chunks from RRF_Fusion.py)
-        Returns candidates sorted by reranker score, trimmed to top_k.
-        """
-        pairs = [[query, c["text"]] for c in candidates]
+    """
+    Re-scores (query, chunk) pairs with a cross-encoder.
 
-        with torch.no_grad():
+    Unlike the bi-encoder used for dense retrieval, a cross-encoder reads the query and
+    the chunk together, which is more accurate but too slow to run over the whole corpus,
+    so it is applied only to the small candidate pool the first stage returns.
+
+    The default model is small enough for CPU; others to compare (issue #19) include
+    "BAAI/bge-reranker-base" and "Alibaba-NLP/gte-reranker-modernbert-base".
+    """
+
+    def __init__(
+        self,
+        model_name: str = DEFAULT_RERANKER,
+        device: Optional[str] = None,
+        batch_size: int = 16,
+        max_length: int = 512,
+    ):
+        self.device = device or ("cuda" if torch.cuda.is_available() else "cpu")
+        self.batch_size = batch_size
+        self.max_length = max_length
+        logger.info(f"Loading reranker '{model_name}' on {self.device}")
+        self.tokenizer = AutoTokenizer.from_pretrained(model_name)
+        self.model = AutoModelForSequenceClassification.from_pretrained(model_name).to(self.device)
+        self.model.eval()
+
+    @torch.no_grad()
+    def score(self, query: str, texts: List[str]) -> List[float]:
+        """Relevance logits, one per text; higher means more relevant."""
+        scores: List[float] = []
+        for start in range(0, len(texts), self.batch_size):
+            batch = texts[start : start + self.batch_size]
             inputs = self.tokenizer(
-                pairs, padding=True, truncation=True,
-                return_tensors="pt", max_length=512
-            ).to(self.model.device)
-            scores = self.model(**inputs).logits.squeeze(-1)
+                [query] * len(batch),
+                batch,
+                padding=True,
+                truncation="only_second",  # trim the chunk, never the question
+                max_length=self.max_length,
+                return_tensors="pt",
+            ).to(self.device)
+            logits = self.model(**inputs).logits
+            # Single-logit models give shape (batch, 1); two-class ones (batch, 2) -> use "relevant".
+            scores.extend((logits[:, -1] if logits.shape[-1] > 1 else logits.squeeze(-1)).tolist())
+        return scores
 
-        for c, score in zip(candidates, scores.tolist()):
-            c["rerank_score"] = score
-
-        ranked = sorted(candidates, key=lambda c: c["rerank_score"], reverse=True)
-        return ranked[:top_k]
+    def rerank(self, query: str, candidates: List[SearchResult], top_k: int = 5) -> List[SearchResult]:
+        """Return the top_k candidates by cross-encoder score, with `score` replaced by it."""
+        if not candidates:
+            return []
+        scores = self.score(query, [c.text for c in candidates])
+        rescored = [replace(c, score=s) for c, s in zip(candidates, scores)]
+        return sorted(rescored, key=lambda c: c.score, reverse=True)[:top_k]

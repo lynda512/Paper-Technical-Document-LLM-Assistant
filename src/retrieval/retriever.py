@@ -49,6 +49,14 @@ class ChromaRetriever:
             where=filter_dict, # Allows filtering by 'page_number' or 'document_type'
         )
 
+    def all_documents(self) -> List[Dict[str, Any]]:
+        """Every stored chunk as {"id", "text", "metadata"} (used to rebuild the BM25 index)."""
+        got = self.collection.get(include=["documents", "metadatas"])
+        return [
+            {"id": i, "text": t, "metadata": m or {}}
+            for i, t, m in zip(got["ids"], got["documents"], got["metadatas"])
+        ]
+
     def count(self) -> int:
         return self.collection.count()
 

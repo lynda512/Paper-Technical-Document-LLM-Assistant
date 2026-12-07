@@ -131,6 +131,29 @@ class QdrantRetriever:
             result["distances"].append(dists)
         return result
 
+    def all_documents(self, batch_size: int = 256) -> List[Dict[str, Any]]:
+        """Every stored chunk as {"id", "text", "metadata"} (used to rebuild the BM25 index)."""
+        if not self.client.collection_exists(self.collection_name):
+            return []
+        docs, offset = [], None
+        while True:
+            points, offset = self.client.scroll(
+                collection_name=self.collection_name,
+                limit=batch_size,
+                offset=offset,
+                with_payload=True,
+                with_vectors=False,
+            )
+            for point in points:
+                payload = dict(point.payload or {})
+                docs.append({
+                    "id": payload.pop("chunk_id", str(point.id)),
+                    "text": payload.pop("text", ""),
+                    "metadata": payload,
+                })
+            if offset is None:
+                return docs
+
     def count(self) -> int:
         if not self.client.collection_exists(self.collection_name):
             return 0

@@ -11,6 +11,8 @@ services:
       - TOP_K=${TOP_K:-4}
       - VECTOR_STORE=${VECTOR_STORE:-qdrant}
       - QDRANT_URL=${QDRANT_URL:-http://qdrant:6333}
+      - RETRIEVAL_MODE=${RETRIEVAL_MODE:-dense}       # or "hybrid" (dense + BM25 + RRF)
+      - RERANKER_MODEL=${RERANKER_MODEL:-}             # e.g. cross-encoder/ms-marco-MiniLM-L-6-v2 (hybrid only)
     volumes:
       - ./data:/app/data
     extra_hosts:

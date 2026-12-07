@@ -29,6 +29,8 @@ def get_pipeline():
         top_k=4,
         vector_store=os.getenv("VECTOR_STORE", "qdrant"),
         qdrant_url=os.getenv("QDRANT_URL") or None,
+        retrieval_mode=os.getenv("RETRIEVAL_MODE", "dense"),
+        reranker_model=os.getenv("RERANKER_MODEL") or None,
     )
     return RAGPipeline(cfg)
 
@@ -40,7 +42,9 @@ chunker = RecursiveChunker(chunk_size=800, chunk_overlap=150)
 with st.sidebar:
     st.header("System Status")
     st.info("LLM: Llama 3 8B (via Local Inference)")
-    st.success(f"Vector Store: {pipeline.retriever.__class__.__name__.replace('Retriever', '')}")
+    cfg = pipeline.cfg
+    st.success(f"Vector Store: {cfg.vector_store.capitalize()}")
+    st.info(f"Retrieval: {cfg.retrieval_mode}" + (f" + rerank ({cfg.reranker_model})" if cfg.reranker_model else ""))
     st.markdown("---")
     
     # Feature to prevent stale data collisions

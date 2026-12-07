@@ -35,6 +35,8 @@ def get_pipeline() -> RAGPipeline:
             top_k=int(os.getenv("TOP_K", "4")),
             vector_store=os.getenv("VECTOR_STORE", "qdrant"),
             qdrant_url=os.getenv("QDRANT_URL") or None,
+            retrieval_mode=os.getenv("RETRIEVAL_MODE", "dense"),
+            reranker_model=os.getenv("RERANKER_MODEL") or None,
         )
         _pipeline = RAGPipeline(cfg)
     return _pipeline

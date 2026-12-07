@@ -41,10 +41,13 @@ from src.llm.prompts import SYSTEM_PROMPT, build_user_prompt
 
 CHUNK_SIZES = [256, 512, 1024]
 
-# Only "dense" (the pipeline's vector store, Qdrant by default) is wired into RAGPipeline's ingestion today.
-# bm25/hybrid live in src/retrieval/ but aren't connected to the indexing
-# pipeline yet (see README "Future Work") - add them here once they are.
-RETRIEVERS = ["dense"]
+# Retriever setups compared by the sweep, as RAGConfig overrides.
+RETRIEVER_CONFIGS = {
+    "dense": {"retrieval_mode": "dense"},
+    "hybrid": {"retrieval_mode": "hybrid"},
+    "hybrid+rerank": {"retrieval_mode": "hybrid", "reranker_model": "cross-encoder/ms-marco-MiniLM-L-6-v2"},
+}
+RETRIEVERS = list(RETRIEVER_CONFIGS)
 
 
 # ---------------------------------------------------------------------------
@@ -54,11 +57,8 @@ class EvalPipeline:
     """Adapts RAGPipeline to the .retrieve()/.answer() interface run_config() expects."""
 
     def __init__(self, chunk_size: int, retriever_type: str, papers_dir: Path, persist_dir: Path):
-        if retriever_type != "dense":
-            raise NotImplementedError(
-                f"retriever_type={retriever_type!r} is not wired up yet; "
-                "only 'dense' (the pipeline's vector store) is connected to ingestion."
-            )
+        if retriever_type not in RETRIEVER_CONFIGS:
+            raise ValueError(f"Unknown retriever {retriever_type!r}; choose from {RETRIEVERS}.")
 
         if persist_dir.exists():
             shutil.rmtree(persist_dir)
@@ -68,6 +68,7 @@ class EvalPipeline:
             embedding_model="sentence-transformers/all-MiniLM-L6-v2",
             llm_model="llama-3-8b-local",
             persist_dir=str(persist_dir),
+            **RETRIEVER_CONFIGS[retriever_type],
         ))
 
         chunker = RecursiveChunker(chunk_size=chunk_size, chunk_overlap=chunk_size // 4)
@@ -80,7 +81,7 @@ class EvalPipeline:
 
     def retrieve(self, question: str, k: int):
         q_emb = self.rag.embedder.embed_texts([question]).tolist()
-        result = self.rag.retriever.query(q_emb, n_results=k)
+        result = self.rag.retriever.query(q_emb, n_results=k, query_text=question)
         docs = result["documents"][0]
         metas = result["metadatas"][0]
         return [
@@ -102,7 +103,7 @@ class EvalPipeline:
 def build_pipeline(chunk_size: int, retriever_type: str, papers_dir: Path, store_dir: Path) -> EvalPipeline:
     """
     Re-indexes the PDFs in `papers_dir` at `chunk_size` into an isolated
-    Chroma store and returns an EvalPipeline exposing .retrieve()/.answer().
+    vector store and returns an EvalPipeline exposing .retrieve()/.answer().
     """
     persist_dir = store_dir / f"cs{chunk_size}_{retriever_type}"
     return EvalPipeline(chunk_size, retriever_type, papers_dir, persist_dir)
@@ -156,6 +157,7 @@ def run_config(testset, chunk_size, retriever_type, k, with_generation, evaluato
         df = evaluator.compute_generation_metrics(questions, answers, contexts)["detailed_report"]
         row["faithfulness"] = df["faithfulness"].mean()
         row["answer_relevancy"] = df["answer_relevancy"].mean()
+    pipe.rag.retriever.close()  # release the store's file lock before the next config
     return row
 
 
@@ -166,7 +168,9 @@ def main():
     ap.add_argument("--with-generation", action="store_true")
     ap.add_argument("--out", default="results.csv")
     ap.add_argument("--papers-dir", default="data/raw_papers", help="PDFs referenced by testset.json")
-    ap.add_argument("--store-dir", default="data/eval_store", help="Scratch dir for per-config Chroma stores")
+    ap.add_argument("--store-dir", default="data/eval_store", help="Scratch dir for per-config vector stores")
+    ap.add_argument("--retrievers", nargs="+", default=RETRIEVERS, choices=RETRIEVERS,
+                    help="Retriever setups to compare (default: all)")
     args = ap.parse_args()
 
     with open(args.testset, encoding="utf-8") as f:
@@ -181,7 +185,7 @@ def main():
 
     rows = []
     for cs in CHUNK_SIZES:
-        for rt in RETRIEVERS:
+        for rt in args.retrievers:
             print(f"Running chunk_size={cs}, retriever={rt} ...")
             rows.append(run_config(testset, cs, rt, args.k, args.with_generation, evaluator, papers_dir, store_dir))
 
