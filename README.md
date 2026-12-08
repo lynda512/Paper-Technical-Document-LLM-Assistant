@@ -9,9 +9,11 @@ The goal is to move from a quick RAG demo to a **hardened, observable assistant*
 **Who it's for:** engineers who need grounded, citation-backed answers out of dense PDFs
 without manually hunting through pages. The reference use case is **automotive safety
 regulation**: the retrieval pipeline is evaluated on seven Euro NCAP assessment and test
-protocols (see [Evaluation](#evaluation)). Questions like "What does the CPNCO-50 scenario
-describe?" or "Which impact speed range gives a yellow result in a CCRs test?" depend on exact
-scenario codes, acronyms and thresholds, which is exactly where pure embedding search struggles. Everything runs locally,
+protocols (see [Evaluation](#evaluation)). Questions like "Which impact speed range gives a
+yellow result in a CCRs test?" or "In 2023-2024, what minimum Pedestrian (VRU) box score is
+needed for a 5-star rating?" hinge on specific thresholds, table values and scenario codes
+spread over hundreds of near-identical pages. On those, embedding search alone misses the
+right page for about 1 question in 6. Everything runs locally,
 so documents never leave your machine.
 
 ---
@@ -294,7 +296,10 @@ setup and measures whether the labelled page shows up in the top-k results
 python -m src.evaluation.run_eval --testset data/testset_euroncap.json --k 5
 ```
 
-Restrict the sweep with e.g. `--retrievers dense hybrid`. The three setups are:
+Next to the summary CSV (`--out`), each run writes `*_per_question.csv` (every
+question's scores, so misses can be inspected) and `*_by_tag.csv` (metrics per
+question type). Restrict the sweep with e.g. `--retrievers dense hybrid`. The three
+setups are:
 
 - `dense`: Qdrant cosine search on MiniLM embeddings
 - `hybrid`: dense top-20 + BM25 top-20, fused with RRF
@@ -328,16 +333,45 @@ Restrict the sweep with e.g. `--retrievers dense hybrid`. The three setups are:
 - **Precision@5 is capped near 0.2**, because most questions have a single
   correct page among five results. It is not a useful signal here.
 
+### By question type
+
+Recall@5 / MRR@5 at chunk size 1024 (all sizes are in `*_by_tag.csv`):
+
+| question type (n) | dense | hybrid | hybrid+rerank |
+|---|---|---|---|
+| lookup (26)     | 0.750 / 0.667 | 0.885 / 0.718 | **0.962 / 0.788** |
+| paraphrase (9)  | 0.778 / 0.611 | 1.000 / 0.781 | **1.000 / 1.000** |
+| table (6)       | 0.500 / 0.500 | 0.833 / 0.575 | **0.833 / 0.750** |
+| acronym (6)     | 0.917 / 0.783 | 0.917 / 0.681 | **0.917 / 0.792** |
+
+- **The gain is not limited to questions that reuse the documents' wording.**
+  On paraphrased questions, hybrid + reranking reaches recall 1.0 and MRR
+  0.94–1.0 at every chunk size, against MRR 0.61–0.82 for dense. With small
+  chunks, dense search already finds these pages, so the gain there is ranking.
+- **Lookup questions carry most of the overall gain.** Recall rises from
+  0.75–0.83 (dense) to 0.962 at every chunk size, across 26 questions.
+- **Acronym and code questions don't benefit from the reranker.** At chunk size
+  512, their recall drops from 0.917 (hybrid) to 0.750 (hybrid+rerank). Per
+  question, the MS MARCO cross-encoder pushes down the chunks that define
+  scenario codes like `CPNCO-50` and `CCFhol`. It was trained on web search and
+  doesn't know this vocabulary. With 6 questions this is a pattern, not a
+  proven effect, but it is where a reranker fine-tuned on this domain would pay off.
+- **One table question is missed by every setup** (the Lane Support Systems score
+  split). This points to a table-extraction problem on that page rather than to
+  retrieval.
+
 **Caveats**
 
-- 47 questions is small: one question is worth about 0.02 recall. The gap between
-  dense and hybrid+rerank (5–9 questions) is solid, but differences of about 0.01,
-  such as hybrid vs hybrid+rerank at 512, are noise.
-- The questions were written from the PDF text and often reuse the documents'
-  exact wording. That may favour BM25 compared with real user phrasing. The
-  `paraphrase` tag allows that subset to be checked separately.
-- The results come from a single run on CPU. The reranker adds about 200–400 ms
-  per query, which is small next to local LLM generation.
+- 47 questions is small: one question is worth about 0.02 overall recall, and
+  0.11–0.17 within a question type. The gap between dense and hybrid+rerank
+  (5–9 questions) is solid, but differences of about 0.01, such as hybrid vs
+  hybrid+rerank at 512, are noise.
+- The questions were written from the PDF text, not collected from real users.
+  The paraphrase subset suggests the gain holds without exact wording, but it
+  has only 9 questions.
+- The results come from a single run on CPU. The pipeline is deterministic: a
+  repeat run reproduced every number. The reranker adds about 200–400 ms per
+  query, which is small next to local LLM generation.
 
 The original benchmark on five RAG research papers (`data/testset.json`, 20
 questions, dense only) is kept for reference. It is superseded by the Euro NCAP
@@ -368,7 +402,8 @@ These constraints are documented deliberately to encourage **trustworthy use** a
 
 ## Future Work
 
-- Report the benchmark per question type (acronym / table / paraphrase) and grow the testset with questions written by people other than the indexer.
+- Fine-tune the cross-encoder (or try a domain-adapted one) on Euro NCAP terminology, so it stops demoting chunks that define scenario codes.
+- Investigate the Lane Support Systems table that no retriever finds, and grow the testset with questions written by real users.
 - Use a single configured chunk size across the app, the API and the evaluation.  
 - Implement confidence scoring (e.g. based on similarity scores) and display it alongside answers.  
 - Run the RAGAS faithfulness/answer-relevancy sweep (`--with-generation`) now that retrieval-only evaluation is in place, once an OpenAI-compatible judge budget is available.  

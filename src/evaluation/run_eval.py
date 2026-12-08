@@ -132,9 +132,25 @@ def chunk_to_item(chunk, gt):
     return keys[0] if keys else "unknown"
 
 
+def summarize_by_tag(per_question: pd.DataFrame, k: int) -> pd.DataFrame:
+    """
+    Mean metrics per (chunk_size, retriever, tag), plus an "all" row per config.
+    Shows whether a setup's gain holds across question types (e.g. paraphrases,
+    where keyword search has less to match) or comes from one type alone.
+    """
+    metrics = [f"precision@{k}", f"recall@{k}", f"mrr@{k}"]
+    keys = ["chunk_size", "retriever"]
+    groups = [per_question.groupby(keys + ["tag"], sort=False), per_question.groupby(keys, sort=False)]
+    by_tag, overall = (g[metrics].mean().assign(n_questions=g.size()) for g in groups)
+    overall = overall.assign(tag="all").set_index("tag", append=True)
+    return pd.concat([by_tag, overall]).reset_index()
+
+
 def run_config(testset, chunk_size, retriever_type, k, with_generation, evaluator, papers_dir, store_dir):
+    """Returns (summary row, per-question records) for one chunk size x retriever setup."""
     pipe = build_pipeline(chunk_size, retriever_type, papers_dir, store_dir)
     p, r, rr = [], [], []
+    records = []
     questions, answers, contexts = [], [], []
 
     for ex in testset:
@@ -146,6 +162,15 @@ def run_config(testset, chunk_size, retriever_type, k, with_generation, evaluato
         p.append(precision_at_k(gt, predicted, k))
         r.append(recall_at_k(gt, predicted, k))
         rr.append(rr_at_k(gt, predicted, k))
+        records.append({
+            "chunk_size": chunk_size,
+            "retriever": retriever_type,
+            "tag": ex.get("tag", "untagged"),
+            "question": ex["question"],
+            f"precision@{k}": p[-1],
+            f"recall@{k}": r[-1],
+            f"mrr@{k}": rr[-1],
+        })
 
         if with_generation:
             questions.append(ex["question"])
@@ -165,7 +190,7 @@ def run_config(testset, chunk_size, retriever_type, k, with_generation, evaluato
         row["faithfulness"] = df["faithfulness"].mean()
         row["answer_relevancy"] = df["answer_relevancy"].mean()
     pipe.rag.retriever.close()  # release the store's file lock before the next config
-    return row
+    return row, records
 
 
 def main():
@@ -190,16 +215,37 @@ def main():
     papers_dir = Path(args.papers_dir)
     store_dir = Path(args.store_dir)
 
-    rows = []
+    rows, records = [], []
     for cs in CHUNK_SIZES:
         for rt in args.retrievers:
             print(f"Running chunk_size={cs}, retriever={rt} ...")
-            rows.append(run_config(testset, cs, rt, args.k, args.with_generation, evaluator, papers_dir, store_dir))
+            row, recs = run_config(testset, cs, rt, args.k, args.with_generation, evaluator, papers_dir, store_dir)
+            rows.append(row)
+            records.extend(recs)
 
+    out = Path(args.out)
     results = pd.DataFrame(rows).round(3)
-    results.to_csv(args.out, index=False)
+    results.to_csv(out, index=False)
     print("\n", results.to_string(index=False))
-    print(f"\nSaved to {args.out}")
+
+    per_question = pd.DataFrame(records)
+    per_question_path = out.with_name(f"{out.stem}_per_question.csv")
+    per_question.round(3).to_csv(per_question_path, index=False)
+    saved = [out, per_question_path]
+
+    if per_question["tag"].nunique() > 1:
+        by_tag = summarize_by_tag(per_question, args.k).round(3)
+        by_tag_path = out.with_name(f"{out.stem}_by_tag.csv")
+        by_tag.to_csv(by_tag_path, index=False)
+        saved.append(by_tag_path)
+        print(f"\nRecall@{args.k} by question type:")
+        print(by_tag.pivot_table(index=["tag", "chunk_size"], columns="retriever",
+                                 values=f"recall@{args.k}", sort=False).to_string())
+        print(f"\nMRR@{args.k} by question type:")
+        print(by_tag.pivot_table(index=["tag", "chunk_size"], columns="retriever",
+                                 values=f"mrr@{args.k}", sort=False).to_string())
+
+    print("\nSaved to " + ", ".join(str(x) for x in saved))
 
 
 if __name__ == "__main__":
