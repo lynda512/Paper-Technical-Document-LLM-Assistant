@@ -313,25 +313,64 @@ the labels were written against:
 python scripts/download_euroncap.py          # → data/raw_papers/
 ```
 
-`data/testset_euroncap.json` holds **47 questions**, each labelled with the
-document and page(s) that contain the answer. Each question carries a tag for
-its type: plain lookups (26), paraphrased questions (9), table lookups (6), and
-acronym or code questions such as `CPNCO-50`, `EPTa` or `TB012` (6). Every page
-label was checked programmatically against the PDF text.
+`data/testset_euroncap.json` holds **83 questions** across all seven documents.
+Each question records where its answer lives and how it is asked:
+
+```json
+{
+  "id": "ncap-056",
+  "question": "How is the lateral offset d calculated for the AEB motorcyclist oncoming and overtaking test paths?",
+  "ground_truth": "d = d1 + d2 + half of the vehicle width (m).",
+  "question_type": "lookup",
+  "modality": "formula",
+  "multi_section": false,
+  "sources": [
+    {"doc": "EuroNCAP_AEB_LSS_VRU_Test_Protocol_v4.5.1.pdf", "pages": [44],
+     "section": "7.4.5 Car-to-Motorcyclist oncoming", "evidence": "d = d1 + d2 + Half of the vehicle width"},
+    {"doc": "EuroNCAP_AEB_LSS_VRU_Test_Protocol_v4.5.1.pdf", "pages": [46],
+     "section": "7.4.6 Car-to-Motorcyclist overtaking", "evidence": "d = d1 + d2 + Half of the vehicle width"}
+  ]
+}
+```
+
+| field | values (count) |
+|---|---|
+| `question_type` | lookup (55), paraphrase (18), acronym or code such as `CPNCO-50`, `EPTa` (10) |
+| `modality` | text (53), table (15), formula (11), diagram (4) |
+| `multi_section` | true for 8 questions, e.g. "How is the AEB Car-to-Car total score calculated, and what verdict does a total of 5 points receive?" |
+
+- **Pages are 1-based PDF page numbers.** Several pages or sources on one question
+  are alternatives, so finding any one of them counts as a hit. In the example
+  above, the formula is printed in both scenario sections. Likewise, the `CCFhol`
+  scenario is defined in both the Safety Assist and the AEB Car-to-Car protocols.
+- **`multi_section` questions need several sections at once.** Each cited section
+  is a required part of the answer. These questions are scored by the share of required
+  pages retrieved.
+- **Labels are checked, not trusted.** The `evidence` phrase must appear verbatim
+  on every labelled page. `src/evaluation/testset.py` validates the schema with
+  Pydantic. `scripts/check_testset.py` re-reads the PDFs and fails on any phrase
+  missing from its page. It also lists other pages that contain the same phrase,
+  so label gaps can be reviewed:
+
+```
+python scripts/check_testset.py   # 83 questions across 7 documents ... OK
+```
 
 ### Method
 
 `src/evaluation/run_eval.py` re-indexes the documents for each chunk size × retriever
-setup and measures whether the labelled page shows up in the top-k results
-(precision/recall/MRR@k, `src/evaluation/retrieval_metrics.py`):
+setup and measures whether a labelled page shows up in the top-k results
+(precision/recall/MRR@k, `src/evaluation/retrieval_metrics.py`). Recall@k is a hit rate
+for single-section questions (any labelled page counts) and the share of required pages
+for multi-section questions:
 
 ```
 python -m src.evaluation.run_eval --testset data/testset_euroncap.json --k 5
 ```
 
 Next to the summary CSV (`--out`), each run writes `*_per_question.csv` (every
-question's scores, so misses can be inspected) and `*_by_tag.csv` (metrics per
-question type). Restrict the sweep with e.g. `--retrievers dense hybrid`. The three
+question's scores, so misses can be inspected) and `*_breakdown.csv` (metrics per
+question type, modality and single- vs multi-section). Restrict the sweep with e.g. `--retrievers dense hybrid`. The three
 setups are:
 
 - `dense`: Qdrant cosine search on MiniLM embeddings
@@ -340,71 +379,90 @@ setups are:
 
 ### Results (k = 5)
 
-Measured before boilerplate removal was added; see [Boilerplate removal](#boilerplate-removal)
-for the re-run with cleaned PDFs.
+83 questions, PDFs cleaned of boilerplate (the default):
 
 | chunk_size | retriever | precision@5 | recall@5 | mrr@5 |
 |---|---|---|---|---|
-| 256  | dense         | 0.174 | 0.819 | 0.683 |
-| 256  | hybrid        | 0.174 | 0.830 | 0.729 |
-| 256  | hybrid+rerank | 0.200 | 0.936 | 0.798 |
-| 512  | dense         | 0.183 | 0.862 | 0.683 |
-| 512  | hybrid        | 0.191 | 0.915 | 0.771 |
-| 512  | hybrid+rerank | 0.196 | 0.926 | 0.809 |
-| 1024 | dense         | 0.157 | 0.745 | 0.650 |
-| 1024 | hybrid        | 0.191 | 0.904 | 0.707 |
-| **1024** | **hybrid+rerank** | **0.200** | **0.947** | **0.824** |
+| 256  | dense         | 0.183 | 0.795 | 0.680 |
+| 256  | hybrid        | 0.195 | 0.861 | 0.727 |
+| 256  | hybrid+rerank | 0.217 | **0.940** | 0.824 |
+| 512  | dense         | 0.169 | 0.747 | 0.645 |
+| 512  | hybrid        | 0.202 | 0.880 | 0.711 |
+| 512  | hybrid+rerank | 0.207 | 0.916 | 0.828 |
+| 1024 | dense         | 0.176 | 0.777 | 0.645 |
+| 1024 | hybrid        | 0.202 | 0.892 | 0.742 |
+| **1024** | **hybrid+rerank** | **0.210** | **0.916** | **0.843** |
 
 **Findings**
 
 - **Hybrid + reranking wins at every chunk size.** Compared with dense search,
-  recall@5 rises by 0.06–0.20 and MRR@5 by 0.12–0.17. Dense search misses the
-  correct page for about 1 question in 6; the full pipeline misses it for about
-  1 in 20. This is why hybrid + reranking is the default.
-- **BM25 matters most with large chunks.** At chunk size 1024, adding BM25 alone
-  lifts recall from 0.745 to 0.904. A large chunk mixes several topics, which
-  dilutes its embedding, but an exact term like a scenario code still matches.
-- **The reranker mainly improves ordering.** It moves the right page closer to
-  rank 1 (MRR +0.04–0.12 over hybrid) and recovers the remaining misses at 256.
+  recall@5 rises by 0.14–0.17 and MRR@5 by 0.14–0.20. Dense search misses the
+  correct page for about 1 question in 5; the full pipeline misses it for about
+  1 in 12. This is why hybrid + reranking is the default.
+- **BM25 and the reranker each contribute.** Adding BM25 to dense lifts recall by
+  0.07–0.13. The reranker then mainly improves ordering: MRR rises by 0.10–0.12
+  over hybrid, which puts the right page at rank 1 noticeably more often.
+- **Chunk size matters little once the reranker is on.** 256 has the best recall
+  (0.940) and 1024 has the best MRR (0.843). The recall gap is 2 questions, which
+  is within noise (see caveats). 1024 stays the default: it ranks the answer
+  highest, and the earlier 47-question run also favoured it.
 - **Precision@5 is capped near 0.2**, because most questions have a single
   correct page among five results. It is not a useful signal here.
 
-### By question type
+An earlier 47-question version of this testset, run before boilerplate removal, gave
+the same ranking of setups (hybrid+rerank at 1024: recall@5 0.947, MRR@5 0.824).
 
-Recall@5 / MRR@5 at chunk size 1024 (all sizes are in `*_by_tag.csv`):
+### Breakdowns
 
-| question type (n) | dense | hybrid | hybrid+rerank |
+Recall@5 / MRR@5 at chunk size 1024 (all sizes are in `*_breakdown.csv`):
+
+| group (n) | dense | hybrid | hybrid+rerank |
 |---|---|---|---|
-| lookup (26)     | 0.750 / 0.667 | 0.885 / 0.718 | **0.962 / 0.788** |
-| paraphrase (9)  | 0.778 / 0.611 | 1.000 / 0.781 | **1.000 / 1.000** |
-| table (6)       | 0.500 / 0.500 | 0.833 / 0.575 | **0.833 / 0.750** |
-| acronym (6)     | 0.917 / 0.783 | 0.917 / 0.681 | **0.917 / 0.792** |
+| *question type* | | | |
+| lookup (55)     | 0.745 / 0.602 | 0.873 / 0.701 | **0.909 / 0.830** |
+| paraphrase (18) | 0.806 / 0.682 | 0.944 / 0.814 | **0.944 / 0.889** |
+| acronym (10)    | 0.900 / 0.808 | 0.900 / 0.833 | **0.900 / 0.833** |
+| *modality* | | | |
+| text (53)       | 0.783 / 0.663 | 0.925 / 0.774 | **0.943 / 0.854** |
+| table (15)      | 0.767 / 0.532 | 0.833 / 0.647 | **0.900 / 0.900** |
+| formula (11)    | 0.682 / 0.582 | 0.773 / 0.621 | **0.773 / 0.705** |
+| diagram (4)     | 1.000 / 1.000 | 1.000 / 1.000 | 1.000 / 0.875 |
+| *scope* | | | |
+| single-section (75) | 0.813 / 0.665 | 0.933 / 0.741 | **0.947 / 0.850** |
+| multi-section (8)   | 0.438 / 0.450 | 0.500 / 0.750 | **0.625 / 0.781** |
 
-- **The gain is not limited to questions that reuse the documents' wording.**
-  On paraphrased questions, hybrid + reranking reaches recall 1.0 and MRR
-  0.94–1.0 at every chunk size, against MRR 0.61–0.82 for dense. With small
-  chunks, dense search already finds these pages, so the gain there is ranking.
-- **Lookup questions carry most of the overall gain.** Recall rises from
-  0.75–0.83 (dense) to 0.962 at every chunk size, across 26 questions.
+- **Paraphrased questions are not harder.** Hybrid + reranking reaches recall
+  0.94–1.0 on them at every chunk size. The gain does not depend on reusing the
+  documents' wording.
+- **Tables gain most from reranking.** MRR on table questions rises from 0.53
+  (dense) to 0.90. Flattened table text embeds poorly, but the cross-encoder
+  reads it well enough to rank it first.
+- **Formulas are the weakest modality, and they depend on chunk size.** At 256,
+  hybrid + reranking finds every formula page (recall 1.0). At 1024 it finds
+  0.77. A formula is a short line among symbol definitions, so a large chunk
+  dilutes it. Two formula questions (the COP installation score and the VRU
+  correction factor) are found at 256 but missed at 1024.
+- **Multi-section questions are the clear gap.** Hybrid + reranking retrieves every
+  required section for only 2–4 of the 8 questions. For the rest it finds one of
+  two sections, for recall 0.63–0.75. Top-k retrieval of a single question cannot cover two distant
+  sections. This calls for query decomposition: one retrieval per sub-question.
 - **Acronym and code questions don't benefit from the reranker.** At chunk size
-  512, their recall drops from 0.917 (hybrid) to 0.750 (hybrid+rerank). Per
-  question, the MS MARCO cross-encoder pushes down the chunks that define
-  scenario codes like `CPNCO-50` and `CCFhol`. It was trained on web search and
-  doesn't know this vocabulary. With 6 questions this is a pattern, not a
-  proven effect, but it is where a reranker fine-tuned on this domain would pay off.
-- **One table question is missed by every setup** (the Lane Support Systems score
-  split). This points to a table-extraction problem on that page rather than to
-  retrieval.
+  512, their recall drops from 0.900 (hybrid) to 0.800 (hybrid+rerank). The
+  MS MARCO cross-encoder was trained on web search, and it pushes down chunks that
+  define scenario codes like `CPNCO-50`. A reranker fine-tuned on this domain
+  would help here.
+- **Diagram questions are too few (4) to compare.** All four are found by every
+  setup.
+- **Missed by every setup at every chunk size:** the Lane Support Systems score split (a table, which points to table extraction on that page) and the
+  acceleration filter in the AEB Car-to-Car protocol.
 
 **Caveats**
 
-- 47 questions is small: one question is worth about 0.02 overall recall, and
-  0.11–0.17 within a question type. The gap between dense and hybrid+rerank
-  (5–9 questions) is solid, but differences of about 0.01, such as hybrid vs
-  hybrid+rerank at 512, are noise.
+- One question is worth about 0.012 overall recall, but 0.09–0.25 within a small
+  group (acronym, formula, diagram, multi-section). The gap between dense and
+  hybrid+rerank (11–14 questions) is solid. Differences of a few hundredths
+  between chunk sizes, or within small groups, are noise.
 - The questions were written from the PDF text, not collected from real users.
-  The paraphrase subset suggests the gain holds without exact wording, but it
-  has only 9 questions.
 - The results come from a single run on CPU. The pipeline is deterministic: a
   repeat run reproduced every number. The reranker adds about 200–400 ms per
   query, which is small next to local LLM generation.
@@ -414,6 +472,8 @@ questions, dense only) is kept for reference. It is superseded by the Euro NCAP
 benchmark, which has more questions and checked labels.
 
 ### Boilerplate removal
+
+*Measured on the earlier 47-question version of the testset.*
 
 The sweep was re-run with headers, footers, page numbers and front matter removed
 (the default since then). On the seven protocols, cleaning skips 3–5 front-matter pages per
@@ -447,11 +507,12 @@ reorder them. Hybrid + reranking moved by at most 0.01 at any size. Two takeaway
   chunking noise. Only the dense vs hybrid+rerank gap is robust.
 - Some "misses" are label gaps. "What is the CCFhol scenario?" is labelled with the
   Safety Assist protocol only, but the AEB Car-to-Car protocol defines the scenario too.
-  The testset should accept every page that answers a question (#6).
+  The testset now labels every page that answers a question, and `scripts/check_testset.py`
+  flags pages that repeat a question's evidence.
 
 ### Spoken questions
 
-To check voice input end to end, all 47 questions were read aloud by a synthetic
+To check voice input end to end, all 47 questions of the earlier testset version were read aloud by a synthetic
 voice (Windows SAPI, en-US) and transcribed with Whisper. The transcripts were then
 sent through the default retriever (hybrid + rerank, chunk size 1024):
 
@@ -489,7 +550,7 @@ costs, so it wasn't run for the results above.
 
 - **Local‑first**: The system is designed to work with a locally hosted LLM, which improves data privacy but shifts responsibility for hardware/latency to the user.
 - **Hybrid + reranking by default**: chosen from the measured ablation, not by assumption (see [Evaluation](#evaluation)). The cost is roughly 200–400 ms per query for the reranker on CPU, plus loading a second model at startup. `RERANKER_MODEL=none` or `RETRIEVAL_MODE=dense` trade accuracy for speed.
-- **One chunk size everywhere**: the app and API chunk at 1024 characters with 256 overlap, the best setting in the benchmark. With hybrid + reranking, 512 scores within noise of it, while 1024 does better on acronym questions. The eval still sweeps 256/512/1024 with the same overlap ratio (chunk size / 4).
+- **One chunk size everywhere**: the app and API chunk at 1024 characters with 256 overlap, the setting with the best MRR in the benchmark. With hybrid + reranking, 256 and 512 score within noise of it on recall. 256 is better on formulas, which a small chunk doesn't dilute. The eval still sweeps 256/512/1024 with the same overlap ratio (chunk size / 4).
 - **In-memory BM25 index**: rebuilt from the vector store on startup and on every upload; fine for a few thousand chunks, but it should move out of application memory to scale.  
 - **Page‑level, not sentence‑level citations**: Metadata tracks pages and file names; within‑page highlighting is not yet implemented.  
 - **Table detection is heuristic**: PyMuPDF's table finder works well on simple bordered tables but can miss or fragment complex multi-row-group tables, and occasionally misfires on figures/charts. Detections with fewer than 2 rows or columns are filtered out, but this is not a full layout-analysis solution — verify table-derived answers (tagged `Table` in citations) against the source.
@@ -503,7 +564,8 @@ These constraints are documented deliberately to encourage **trustworthy use** a
 
 - Fine-tune the cross-encoder (or try a domain-adapted one) on Euro NCAP terminology, so it stops demoting chunks that define scenario codes.
 - Bias Whisper toward the indexed documents' vocabulary (e.g. a decoding prompt built from acronyms in the corpus) so scenario codes like `CCFhol` are transcribed correctly, and re-test with real recorded speakers.
-- Investigate the Lane Support Systems table that no retriever finds, and grow the testset with questions written by real users.
+- Decompose multi-section questions into sub-queries (one retrieval each) and merge the results; today only 2–4 of 8 such questions get every required section into the top 5.
+- Investigate the Lane Support Systems table and the AEB acceleration-filter page that no retriever finds, and grow the testset with questions written by real users.
 - Implement confidence scoring (e.g. based on similarity scores) and display it alongside answers.  
 - Run the RAGAS faithfulness/answer-relevancy sweep (`--with-generation`) now that retrieval-only evaluation is in place, once an OpenAI-compatible judge budget is available.  
 - Support multiple document collections (e.g. “papers”, “ESG reports”, “internal policies”) with simple filters in the UI.

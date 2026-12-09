@@ -1,616 +1,1624 @@
 [
   {
+    "id": "ncap-001",
     "question": "What weight does Adult Occupant Protection carry in the Euro NCAP overall rating for 2020-2024?",
     "ground_truth": "40% (Child Occupant, Pedestrian and Safety Assist are 20% each).",
+    "question_type": "lookup",
+    "modality": "text",
+    "multi_section": false,
     "sources": [
       {
         "doc": "EuroNCAP_Overall_Rating_v9.0.1.pdf",
         "pages": [
           5
-        ]
+        ],
+        "section": "2.2 Weight Factors and Limits",
+        "evidence": "Box 1: Adult Occupant Protection"
       }
-    ],
-    "tag": "lookup"
+    ]
   },
   {
+    "id": "ncap-002",
     "question": "In 2023-2024, what minimum Pedestrian (VRU) box score is needed for a 5-star rating?",
     "ground_truth": "70%.",
+    "question_type": "lookup",
+    "modality": "table",
+    "multi_section": false,
     "sources": [
       {
         "doc": "EuroNCAP_Overall_Rating_v9.0.1.pdf",
         "pages": [
           7
-        ]
+        ],
+        "section": "2.3 Balance Criteria",
+        "evidence": "Balance limits for years 2023 and 2024"
       }
-    ],
-    "tag": "table"
+    ]
   },
   {
+    "id": "ncap-003",
     "question": "For 2020-2022, what is the minimum Safety Assist score for a 4-star rating?",
     "ground_truth": "60%.",
+    "question_type": "lookup",
+    "modality": "table",
+    "multi_section": false,
     "sources": [
       {
         "doc": "EuroNCAP_Overall_Rating_v9.0.1.pdf",
         "pages": [
           6
-        ]
+        ],
+        "section": "2.3 Balance Criteria",
+        "evidence": "Balance limits for year 2020, 2021 and 2022"
       }
-    ],
-    "tag": "table"
+    ]
   },
   {
+    "id": "ncap-004",
     "question": "What happens to a car's star rating if it has a red critical body region?",
     "ground_truth": "It is limited to a maximum of 4 stars.",
+    "question_type": "paraphrase",
+    "modality": "text",
+    "multi_section": false,
     "sources": [
       {
         "doc": "EuroNCAP_Overall_Rating_v9.0.1.pdf",
         "pages": [
           6
-        ]
+        ],
+        "section": "2.3 Balance Criteria",
+        "evidence": "limited to a maximum of 4-stars"
       }
-    ],
-    "tag": "paraphrase"
+    ]
   },
   {
+    "id": "ncap-005",
     "question": "Which body regions are critical in the side pole full scale test?",
     "ground_truth": "Head, Chest, Abdomen and Pelvis.",
+    "question_type": "lookup",
+    "modality": "table",
+    "multi_section": false,
     "sources": [
       {
         "doc": "EuroNCAP_Overall_Rating_v9.0.1.pdf",
         "pages": [
           6
-        ]
+        ],
+        "section": "2.3 Balance Criteria",
+        "evidence": "Critical Body Regions"
       }
-    ],
-    "tag": "table"
+    ]
   },
   {
+    "id": "ncap-006",
     "question": "How is the percentage score in each box rounded in the overall rating?",
     "ground_truth": "The 3-decimal points total is divided by the box maximum and the percentage is rounded down to the nearest integer.",
+    "question_type": "lookup",
+    "modality": "text",
+    "multi_section": false,
     "sources": [
       {
         "doc": "EuroNCAP_Overall_Rating_v9.0.1.pdf",
         "pages": [
           7
-        ]
+        ],
+        "section": "2.4 Rounding",
+        "evidence": "rounded down to"
       }
-    ],
-    "tag": "lookup"
+    ]
   },
   {
+    "id": "ncap-007",
     "question": "When did Euro NCAP introduce the overall rating scheme?",
     "ground_truth": "In 2009.",
+    "question_type": "lookup",
+    "modality": "text",
+    "multi_section": false,
     "sources": [
       {
         "doc": "EuroNCAP_Overall_Rating_v9.0.1.pdf",
         "pages": [
           4
-        ]
+        ],
+        "section": "1 INTRODUCTION",
+        "evidence": "introduced the overall rating scheme in 2009"
       }
-    ],
-    "tag": "lookup"
+    ]
   },
   {
+    "id": "ncap-008",
     "question": "What is the maximum number of points available for AEB/AES Car-to-Car Rear?",
     "ground_truth": "3.5 points.",
+    "question_type": "lookup",
+    "modality": "text",
+    "multi_section": false,
     "sources": [
       {
         "doc": "EuroNCAP_SA_Collision_Avoidance_Assessment_v10.4.1.pdf",
         "pages": [
           8
-        ]
+        ],
+        "section": "3.3.2 Car-to-Car Rear",
+        "evidence": "maximum of 3.5 points is available for AEB/AES CCR"
       }
-    ],
-    "tag": "lookup"
+    ]
   },
   {
+    "id": "ncap-009",
     "question": "Below what speed must an AEB or FCW system not switch off automatically to be eligible for AEB Car-to-Car points?",
     "ground_truth": "130 km/h.",
+    "question_type": "paraphrase",
+    "modality": "text",
+    "multi_section": false,
     "sources": [
       {
         "doc": "EuroNCAP_SA_Collision_Avoidance_Assessment_v10.4.1.pdf",
         "pages": [
           8
-        ]
+        ],
+        "section": "3.3 Criteria and Scoring",
+        "evidence": "switch off at a speed below 130km/h"
       }
-    ],
-    "tag": "paraphrase"
+    ]
   },
   {
+    "id": "ncap-010",
     "question": "What whiplash precondition applies before CCRs points are awarded?",
     "ground_truth": "The front seat whiplash score must be rated at least Good.",
+    "question_type": "lookup",
+    "modality": "text",
+    "multi_section": false,
     "sources": [
       {
         "doc": "EuroNCAP_SA_Collision_Avoidance_Assessment_v10.4.1.pdf",
         "pages": [
           8
-        ]
+        ],
+        "section": "3.3 Criteria and Scoring",
+        "evidence": "Whiplash score for the front seat"
       }
-    ],
-    "tag": "lookup"
+    ]
   },
   {
+    "id": "ncap-011",
     "question": "Which impact speed range gives a yellow result in a CCRs test?",
     "ground_truth": "5 km/h <= impact speed < 15 km/h.",
+    "question_type": "lookup",
+    "modality": "table",
+    "multi_section": false,
     "sources": [
       {
         "doc": "EuroNCAP_SA_Collision_Avoidance_Assessment_v10.4.1.pdf",
         "pages": [
-          9,
+          9
+        ],
+        "section": "3.3.2 Car-to-Car Rear",
+        "evidence": "5 ≤ vimpact < 15"
+      },
+      {
+        "doc": "EuroNCAP_SA_Collision_Avoidance_Assessment_v10.4.1.pdf",
+        "pages": [
           11
-        ]
+        ],
+        "section": "3.3.2.2 Impact speed tolerance",
+        "evidence": "5 ≤ vimpact < 15"
       }
-    ],
-    "tag": "table"
+    ]
   },
   {
+    "id": "ncap-012",
     "question": "What impact speed tolerance is applied to AEB Car-to-Car verification tests?",
     "ground_truth": "2 km/h, applied in both directions.",
+    "question_type": "lookup",
+    "modality": "text",
+    "multi_section": false,
     "sources": [
       {
         "doc": "EuroNCAP_SA_Collision_Avoidance_Assessment_v10.4.1.pdf",
         "pages": [
           11
-        ]
+        ],
+        "section": "3.3.2.2 Impact speed tolerance",
+        "evidence": "2 km/h tolerance"
       }
-    ],
-    "tag": "lookup"
+    ]
   },
   {
+    "id": "ncap-013",
     "question": "How many verification tests does the vehicle sponsor fund for CCRs and CCRm?",
     "ground_truth": "15: 10 for AEB and 5 for FCW/AES (up to 10 + 5 additional optional).",
+    "question_type": "lookup",
+    "modality": "text",
+    "multi_section": false,
     "sources": [
       {
         "doc": "EuroNCAP_SA_Collision_Avoidance_Assessment_v10.4.1.pdf",
         "pages": [
           10
-        ]
+        ],
+        "section": "3.3.2.1 Correction factors",
+        "evidence": "fund 15"
+      },
+      {
+        "doc": "EuroNCAP_AEB_C2C_Test_Protocol_v4.3.1.pdf",
+        "pages": [
+          21
+        ],
+        "section": "8.2 Test Scenarios",
+        "evidence": "The vehicle sponsor will fund 15 verification tests"
       }
-    ],
-    "tag": "lookup"
+    ]
   },
   {
+    "id": "ncap-014",
     "question": "How is the AEB CCFtap score calculated?",
     "ground_truth": "Max 1 point, normalised by the number of scenarios out of 9 where the vehicle avoided the collision.",
+    "question_type": "paraphrase",
+    "modality": "text",
+    "multi_section": false,
     "sources": [
       {
         "doc": "EuroNCAP_SA_Collision_Avoidance_Assessment_v10.4.1.pdf",
         "pages": [
           11
-        ]
+        ],
+        "section": "3.3.3 Car-to-Car Front turn across path",
+        "evidence": "out of 9"
       }
-    ],
-    "tag": "paraphrase"
+    ]
   },
   {
+    "id": "ncap-015",
     "question": "What is the CCFhol scenario?",
     "ground_truth": "Car-to-Car Front Head-On Lane change: an oncoming vehicle intentionally moves into the lane to overtake and the fronts collide.",
+    "question_type": "acronym",
+    "modality": "text",
+    "multi_section": false,
     "sources": [
       {
         "doc": "EuroNCAP_SA_Collision_Avoidance_Assessment_v10.4.1.pdf",
         "pages": [
           7
-        ]
+        ],
+        "section": "3.2.2 Test Scenarios",
+        "evidence": "Car-to-Car Front Head-On Lane change (CCFhol)"
+      },
+      {
+        "doc": "EuroNCAP_AEB_C2C_Test_Protocol_v4.3.1.pdf",
+        "pages": [
+          8
+        ],
+        "section": "2.2 Test Scenarios",
+        "evidence": "Car-to-Car Front Head-On Lane change"
       }
-    ],
-    "tag": "acronym"
+    ]
   },
   {
+    "id": "ncap-016",
     "question": "How many points are awarded per head-on test scenario for a speed reduction of at least 20 km/h?",
     "ground_truth": "0.25 points (0.125 for a 10-20 km/h reduction).",
+    "question_type": "lookup",
+    "modality": "text",
+    "multi_section": false,
     "sources": [
       {
         "doc": "EuroNCAP_SA_Collision_Avoidance_Assessment_v10.4.1.pdf",
         "pages": [
           13
-        ]
+        ],
+        "section": "3.3.5 Car-to-car front head on",
+        "evidence": "0.25 points are awarded if a speed reduction"
       }
-    ],
-    "tag": "lookup"
+    ]
   },
   {
+    "id": "ncap-017",
     "question": "What are the requirements for a brake jerk to count as a supplementary FCW warning?",
     "ground_truth": "Issued >= 0.5 s before main AEB intervention, jerk >= 10 m/s3, reaching > 0.5 m/s2 deceleration or lasting >= 50 ms.",
+    "question_type": "lookup",
+    "modality": "text",
+    "multi_section": false,
     "sources": [
       {
         "doc": "EuroNCAP_SA_Collision_Avoidance_Assessment_v10.4.1.pdf",
         "pages": [
           14
-        ]
+        ],
+        "section": "3.3.6 Human Machine Interface (HMI)",
+        "evidence": "A brake jerk is accepted"
       }
-    ],
-    "tag": "lookup"
+    ]
   },
   {
+    "id": "ncap-018",
     "question": "What is the DTLE limit for Emergency Lane Keeping road edge tests?",
     "ground_truth": "-0.1 m: only part of the front wheel may be outside the road edge.",
+    "question_type": "lookup",
+    "modality": "text",
+    "multi_section": false,
     "sources": [
       {
         "doc": "EuroNCAP_SA_Collision_Avoidance_Assessment_v10.4.1.pdf",
         "pages": [
           19
-        ]
+        ],
+        "section": "4.3.3 Emergency Lane Keeping (ELK)",
+        "evidence": "ELK Road Edge tests is set to -0.1m"
       }
-    ],
-    "tag": "lookup"
+    ]
   },
   {
+    "id": "ncap-019",
     "question": "What maximum driver steering torque to override the system allows ELK points without a Driver Intention Monitoring system?",
     "ground_truth": "3.5 Nm or less.",
+    "question_type": "paraphrase",
+    "modality": "text",
+    "multi_section": false,
     "sources": [
       {
         "doc": "EuroNCAP_SA_Collision_Avoidance_Assessment_v10.4.1.pdf",
         "pages": [
           19
-        ]
+        ],
+        "section": "4.3.3 Emergency Lane Keeping (ELK)",
+        "evidence": "<=3.5 Nm"
       }
-    ],
-    "tag": "paraphrase"
+    ]
   },
   {
+    "id": "ncap-020",
     "question": "What is the maximum total Lane Support Systems score and how is it split?",
     "ground_truth": "3.00 points: HMI 0.50, LKA 0.50, ELK 2.00.",
+    "question_type": "lookup",
+    "modality": "table",
+    "multi_section": false,
     "sources": [
       {
         "doc": "EuroNCAP_SA_Collision_Avoidance_Assessment_v10.4.1.pdf",
         "pages": [
           21
-        ]
+        ],
+        "section": "4.3.4 Total LSS Score",
+        "evidence": "Total LSS Score"
       }
-    ],
-    "tag": "table"
+    ]
   },
   {
+    "id": "ncap-021",
     "question": "What stability control requirement must a vehicle meet to score Lane Support Systems points?",
     "ground_truth": "An ESC system complying with UNECE Regulation 13H.",
+    "question_type": "paraphrase",
+    "modality": "text",
+    "multi_section": false,
     "sources": [
       {
         "doc": "EuroNCAP_SA_Collision_Avoidance_Assessment_v10.4.1.pdf",
         "pages": [
           16
-        ]
+        ],
+        "section": "4.3 Criteria and Scoring",
+        "evidence": "ESC system that complies with UNECE Regulation 13H"
       }
-    ],
-    "tag": "paraphrase"
+    ]
   },
   {
+    "id": "ncap-022",
     "question": "What verdict does an AEB Car-to-Car total score of 5 points receive?",
     "ground_truth": "Adequate (Yellow, 4.501-6.750 points).",
+    "question_type": "lookup",
+    "modality": "table",
+    "multi_section": false,
     "sources": [
       {
         "doc": "EuroNCAP_SA_Collision_Avoidance_Assessment_v10.4.1.pdf",
         "pages": [
           15
-        ]
+        ],
+        "section": "3.4 Visualisation",
+        "evidence": "4.501 – 6.750 points"
       }
-    ],
-    "tag": "table"
+    ]
   },
   {
+    "id": "ncap-023",
     "question": "In the Safety Assist protocol, how is the Peak Braking Coefficient measured?",
     "ground_truth": "With the ASTM E1136-10 reference tyre per ASTM E1337-90 at 64.4 km/h without water delivery (or per UNECE R13-H).",
+    "question_type": "lookup",
+    "modality": "text",
+    "multi_section": false,
     "sources": [
       {
         "doc": "EuroNCAP_SA_Collision_Avoidance_Assessment_v10.4.1.pdf",
         "pages": [
           6
-        ]
+        ],
+        "section": "3.2.1 General",
+        "evidence": "Peak Braking Coefficient (PBC)"
       }
-    ],
-    "tag": "lookup"
+    ]
   },
   {
+    "id": "ncap-024",
     "question": "How many points are available for the headform test zone in VRU protection?",
     "ground_truth": "18 points.",
+    "question_type": "lookup",
+    "modality": "text",
+    "multi_section": false,
     "sources": [
       {
         "doc": "EuroNCAP_VRU_Assessment_v11.4.pdf",
         "pages": [
           7
-        ]
+        ],
+        "section": "1.3.1 Scoring",
+        "evidence": "A maximum of 18 points are available for the headform"
       }
-    ],
-    "tag": "lookup"
+    ]
   },
   {
+    "id": "ncap-025",
     "question": "How many points are available in total for passive VRU (pedestrian and cyclist impact) protection?",
     "ground_truth": "36 points.",
+    "question_type": "lookup",
+    "modality": "text",
+    "multi_section": false,
     "sources": [
       {
         "doc": "EuroNCAP_VRU_Assessment_v11.4.pdf",
         "pages": [
           8
-        ]
+        ],
+        "section": "1.3.1 Scoring",
+        "evidence": "A total of 36 points are available"
       }
-    ],
-    "tag": "lookup"
+    ]
   },
   {
+    "id": "ncap-026",
     "question": "What range of headform correction factor is accepted for manufacturer data?",
     "ground_truth": "Between 0.850 and 1.150.",
+    "question_type": "lookup",
+    "modality": "text",
+    "multi_section": false,
     "sources": [
       {
         "doc": "EuroNCAP_VRU_Assessment_v11.4.pdf",
         "pages": [
           5
-        ]
+        ],
+        "section": "Method of Assessment",
+        "evidence": "between 0.850 and 1.150"
       }
-    ],
-    "tag": "lookup"
+    ]
   },
   {
+    "id": "ncap-027",
     "question": "What tolerance is applied to the HIC value of headform verification tests?",
     "ground_truth": "10%, applied in both directions.",
+    "question_type": "lookup",
+    "modality": "text",
+    "multi_section": false,
     "sources": [
       {
         "doc": "EuroNCAP_VRU_Assessment_v11.4.pdf",
         "pages": [
           9
-        ]
+        ],
+        "section": "1.3.2.1 HIC tolerance",
+        "evidence": "10% \ntolerance to the HIC value"
       }
-    ],
-    "tag": "lookup"
+    ]
   },
   {
+    "id": "ncap-028",
     "question": "What minimum subsystem impact score must a car reach to be eligible for AEB/LSS VRU points?",
     "ground_truth": "18 points (sum of headform, upper legform and lower legform).",
+    "question_type": "paraphrase",
+    "modality": "text",
+    "multi_section": false,
     "sources": [
       {
         "doc": "EuroNCAP_VRU_Assessment_v11.4.pdf",
         "pages": [
           20
-        ]
+        ],
+        "section": "2.3 Criteria and Scoring",
+        "evidence": "score 18 or more points in the subsystem tests"
       }
-    ],
-    "tag": "paraphrase"
+    ]
   },
   {
+    "id": "ncap-029",
     "question": "How slow a walking pedestrian must the AEB Pedestrian system be able to detect?",
     "ground_truth": "As slow as 3 km/h, reducing speed in CPNA-75 at 20 km/h, day and night.",
+    "question_type": "paraphrase",
+    "modality": "text",
+    "multi_section": false,
     "sources": [
       {
         "doc": "EuroNCAP_VRU_Assessment_v11.4.pdf",
         "pages": [
           20
-        ]
+        ],
+        "section": "2.3 Criteria and Scoring",
+        "evidence": "walking as slow as 3 km/h"
       }
-    ],
-    "tag": "paraphrase"
+    ]
   },
   {
+    "id": "ncap-030",
     "question": "What does the CPNCO-50 scenario describe?",
     "ground_truth": "A child pedestrian running from behind an obstruction on the nearside, struck at 50% of vehicle width.",
+    "question_type": "acronym",
+    "modality": "text",
+    "multi_section": false,
     "sources": [
       {
         "doc": "EuroNCAP_VRU_Assessment_v11.4.pdf",
         "pages": [
           17
-        ]
+        ],
+        "section": "2.2.2 Test Scenarios",
+        "evidence": "Car-to-Pedestrian Nearside Child Obstructed 50% (CPNCO-50)"
       }
-    ],
-    "tag": "acronym"
+    ]
   },
   {
+    "id": "ncap-031",
     "question": "In reverse AEB pedestrian tests, when may the brakes be released if a rear-view camera is standard?",
     "ground_truth": "1.5 s or longer after the AEB intervention.",
+    "question_type": "lookup",
+    "modality": "text",
+    "multi_section": false,
     "sources": [
       {
         "doc": "EuroNCAP_VRU_Assessment_v11.4.pdf",
         "pages": [
           20
-        ]
+        ],
+        "section": "2.3 Criteria and Scoring",
+        "evidence": "release after 1.5s"
       }
-    ],
-    "tag": "lookup"
+    ]
   },
   {
+    "id": "ncap-032",
     "question": "According to the VRU assessment protocol, which standard specifies the adult pedestrian target EPTa?",
     "ground_truth": "ISO 19206-2:2018.",
+    "question_type": "acronym",
+    "modality": "text",
+    "multi_section": false,
     "sources": [
       {
         "doc": "EuroNCAP_VRU_Assessment_v11.4.pdf",
         "pages": [
           15
-        ]
+        ],
+        "section": "2.2.1 General",
+        "evidence": "Euro NCAP Pedestrian Target (EPTa)"
       }
-    ],
-    "tag": "acronym"
+    ]
   },
   {
+    "id": "ncap-033",
     "question": "Which dummies are used for the dynamic child occupant protection tests?",
     "ground_truth": "Q series dummies representing 1.5 year old and 3 year old children.",
+    "question_type": "paraphrase",
+    "modality": "text",
+    "multi_section": false,
     "sources": [
       {
         "doc": "EuroNCAP_COP_Assessment_v6.4.1.pdf",
         "pages": [
           6
-        ]
+        ],
+        "section": "2 CHILD PROTECTION ASSESSMENT",
+        "evidence": "Two Q series"
       }
-    ],
-    "tag": "paraphrase"
+    ]
   },
   {
+    "id": "ncap-034",
     "question": "How many child restraint systems must the manufacturer recommend for the dynamic tests?",
     "ground_truth": "Two: one suitable for 18 month and one for 3 year old children.",
+    "question_type": "lookup",
+    "modality": "text",
+    "multi_section": false,
     "sources": [
       {
         "doc": "EuroNCAP_COP_Assessment_v6.4.1.pdf",
         "pages": [
           6
-        ]
+        ],
+        "section": "2.1 Manufacturer's Recommendation",
+        "evidence": "must recommend two CRS"
       }
-    ],
-    "tag": "lookup"
+    ]
   },
   {
+    "id": "ncap-035",
     "question": "Which Euro NCAP technical bulletin lists the child seats used for the fitment assessment?",
     "ground_truth": "Technical Bulletin TB012 (the top pick list).",
+    "question_type": "acronym",
+    "modality": "text",
+    "multi_section": false,
     "sources": [
       {
         "doc": "EuroNCAP_COP_Assessment_v6.4.1.pdf",
         "pages": [
           8
-        ]
+        ],
+        "section": "3.1 Top Pick List and Recommended Seats",
+        "evidence": "Bulletin TB012"
       }
-    ],
-    "tag": "acronym"
+    ]
   },
   {
+    "id": "ncap-036",
     "question": "From what date are only fully i-Size compliant vehicles rewarded?",
     "ground_truth": "From 1 January 2015.",
+    "question_type": "lookup",
+    "modality": "text",
+    "multi_section": false,
     "sources": [
       {
         "doc": "EuroNCAP_COP_Assessment_v6.4.1.pdf",
         "pages": [
-          5,
+          5
+        ],
+        "section": "1 INTRODUCTION",
+        "evidence": "1st January 2015"
+      },
+      {
+        "doc": "EuroNCAP_COP_Assessment_v6.4.1.pdf",
+        "pages": [
           27
-        ]
+        ],
+        "section": "5.4 ISOFIX or i-Size Usability",
+        "evidence": "1st January 2015"
       }
-    ],
-    "tag": "lookup"
+    ]
   },
   {
+    "id": "ncap-037",
     "question": "Which dummy is used in the far side occupant sled tests?",
     "ground_truth": "One WorldSID 50th percentile male, seated on the driver's (non-struck) side.",
-    "sources": [
-      {
-        "doc": "EuroNCAP_Far_Side_Test_Assessment_v1.0.pdf",
-        "pages": [
-          5,
-          9
-        ]
-      }
-    ],
-    "tag": "acronym"
-  },
-  {
-    "question": "At what angle is the body in white mounted on the far side sled?",
-    "ground_truth": "75 degrees +/- 3 degrees.",
+    "question_type": "acronym",
+    "modality": "text",
+    "multi_section": false,
     "sources": [
       {
         "doc": "EuroNCAP_Far_Side_Test_Assessment_v1.0.pdf",
         "pages": [
           5
-        ]
+        ],
+        "section": "3.1 General",
+        "evidence": "WorldSID 50th"
+      },
+      {
+        "doc": "EuroNCAP_Far_Side_Test_Assessment_v1.0.pdf",
+        "pages": [
+          9
+        ],
+        "section": "4.2 Dummy and instrumentation",
+        "evidence": "WorldSID 50th"
       }
-    ],
-    "tag": "lookup"
+    ]
   },
   {
+    "id": "ncap-038",
+    "question": "At what angle is the body in white mounted on the far side sled?",
+    "ground_truth": "75 degrees +/- 3 degrees.",
+    "question_type": "lookup",
+    "modality": "text",
+    "multi_section": false,
+    "sources": [
+      {
+        "doc": "EuroNCAP_Far_Side_Test_Assessment_v1.0.pdf",
+        "pages": [
+          5
+        ],
+        "section": "3.1 General",
+        "evidence": "75º ±3º"
+      }
+    ]
+  },
+  {
+    "id": "ncap-039",
     "question": "Below what total score is a vehicle disqualified from far side occupant rewards?",
     "ground_truth": "Below 10.0 points out of 12 for AE-MDB and pole impacts combined.",
+    "question_type": "paraphrase",
+    "modality": "text",
+    "multi_section": false,
     "sources": [
       {
         "doc": "EuroNCAP_Far_Side_Test_Assessment_v1.0.pdf",
         "pages": [
           4
-        ]
+        ],
+        "section": "2 Prerequisites",
+        "evidence": "below [10.0] points"
       }
-    ],
-    "tag": "paraphrase"
+    ]
   },
   {
+    "id": "ncap-040",
     "question": "What stiffness must the seat spacers in the far side test have?",
     "ground_truth": "Expanded polypropylene EPP60 or stiffer, about 340 kPa at 25% compression (ISO 844).",
+    "question_type": "acronym",
+    "modality": "text",
+    "multi_section": false,
     "sources": [
       {
         "doc": "EuroNCAP_Far_Side_Test_Assessment_v1.0.pdf",
         "pages": [
           6
-        ]
+        ],
+        "section": "3.2 Body preparation",
+        "evidence": "EPP60"
       }
-    ],
-    "tag": "acronym"
+    ]
   },
   {
+    "id": "ncap-041",
     "question": "What scaling factor is applied to the vehicle B-pillar pulse for the far side sled test?",
     "ground_truth": "1.035 (AX,SLED = AY,VEHICLE x 1.035).",
+    "question_type": "lookup",
+    "modality": "text",
+    "multi_section": false,
     "sources": [
       {
         "doc": "EuroNCAP_Far_Side_Test_Assessment_v1.0.pdf",
         "pages": [
           8
-        ]
+        ],
+        "section": "4.1 Sled Acceleration Pulses",
+        "evidence": "1.035"
       }
-    ],
-    "tag": "lookup"
+    ]
   },
   {
+    "id": "ncap-042",
     "question": "In the AEB Car-to-Car test protocol, at what minimum frequency must dynamic data be sampled?",
     "ground_truth": "At least 100 Hz, synchronised with the GVT via DGPS time stamp.",
+    "question_type": "lookup",
+    "modality": "text",
+    "multi_section": false,
     "sources": [
       {
         "doc": "EuroNCAP_AEB_C2C_Test_Protocol_v4.3.1.pdf",
         "pages": [
           12
-        ]
+        ],
+        "section": "4 MEASURING EQUIPMENT",
+        "evidence": "at a frequency of at least 100Hz"
       }
-    ],
-    "tag": "lookup"
+    ]
   },
   {
+    "id": "ncap-043",
     "question": "How is acceleration data filtered in the AEB Car-to-Car test protocol?",
     "ground_truth": "12-pole phaseless Butterworth filter with 10 Hz cut-off; position and speed are unfiltered.",
+    "question_type": "lookup",
+    "modality": "text",
+    "multi_section": false,
     "sources": [
       {
         "doc": "EuroNCAP_AEB_C2C_Test_Protocol_v4.3.1.pdf",
         "pages": [
           13
-        ]
+        ],
+        "section": "4.3 Data Filtering",
+        "evidence": "Butterworth filter with a cut off frequency of 10Hz"
       }
-    ],
-    "tag": "lookup"
+    ]
   },
   {
+    "id": "ncap-044",
     "question": "To what accuracy must VUT and GVT lateral and longitudinal position be measured in Car-to-Car tests?",
     "ground_truth": "0.03 m.",
+    "question_type": "lookup",
+    "modality": "text",
+    "multi_section": false,
     "sources": [
       {
         "doc": "EuroNCAP_AEB_C2C_Test_Protocol_v4.3.1.pdf",
         "pages": [
           13
-        ]
+        ],
+        "section": "4.2 Measuring Equipment",
+        "evidence": "longitudinal position to 0.03m"
       }
-    ],
-    "tag": "lookup"
+    ]
   },
   {
+    "id": "ncap-045",
     "question": "What ambient temperature range is required for AEB/LSS VRU tests?",
     "ground_truth": "Above 5 degrees C and below 40 degrees C, in dry conditions.",
+    "question_type": "lookup",
+    "modality": "text",
+    "multi_section": false,
     "sources": [
       {
         "doc": "EuroNCAP_AEB_LSS_VRU_Test_Protocol_v4.5.1.pdf",
         "pages": [
           21
-        ]
+        ],
+        "section": "6.2 Weather Conditions",
+        "evidence": "above 5°C and below 40°C"
       }
-    ],
-    "tag": "lookup"
+    ]
   },
   {
+    "id": "ncap-046",
     "question": "What minimum ambient illumination is required for daytime AEB VRU tests?",
     "ground_truth": "In excess of 2000 lux, homogeneous, without strong shadows.",
+    "question_type": "lookup",
+    "modality": "text",
+    "multi_section": false,
     "sources": [
       {
         "doc": "EuroNCAP_AEB_LSS_VRU_Test_Protocol_v4.5.1.pdf",
         "pages": [
           21
-        ]
+        ],
+        "section": "6.2 Weather Conditions",
+        "evidence": "2000 lux"
       }
-    ],
-    "tag": "lookup"
+    ]
   },
   {
+    "id": "ncap-047",
     "question": "What is the maximum allowed wind speed during AEB/LSS VRU tests?",
     "ground_truth": "Below 10 m/s (above 5 m/s the validity of tests is to be considered).",
+    "question_type": "lookup",
+    "modality": "text",
+    "multi_section": false,
     "sources": [
       {
         "doc": "EuroNCAP_AEB_LSS_VRU_Test_Protocol_v4.5.1.pdf",
         "pages": [
           21
-        ]
+        ],
+        "section": "6.2 Weather Conditions",
+        "evidence": "below 10m/s"
       }
-    ],
-    "tag": "lookup"
+    ]
+  },
+  {
+    "id": "ncap-048",
+    "question": "In the AEB Car-to-Car total score formula, what weights are applied to the CCCscp AEB score and to the HMI score?",
+    "ground_truth": "CCCscp AEB score x 2.0 and HMI score x 0.5.",
+    "question_type": "lookup",
+    "modality": "formula",
+    "multi_section": false,
+    "sources": [
+      {
+        "doc": "EuroNCAP_SA_Collision_Avoidance_Assessment_v10.4.1.pdf",
+        "pages": [
+          14
+        ],
+        "section": "3.3.7 Total AEB Car-to-Car Score",
+        "evidence": "Total AEB Car-to-Car Score"
+      }
+    ]
+  },
+  {
+    "id": "ncap-049",
+    "question": "How is the installation score of an individual child restraint system calculated in the COP protocol?",
+    "ground_truth": "Successful installations divided by the total number of eligible seating positions: CRSi = (Ti - Fi) / Ti.",
+    "question_type": "paraphrase",
+    "modality": "formula",
+    "multi_section": false,
+    "sources": [
+      {
+        "doc": "EuroNCAP_COP_Assessment_v6.4.1.pdf",
+        "pages": [
+          19
+        ],
+        "section": "3.7 CRS Installation Scoring",
+        "evidence": "dividing the number of successful installations"
+      }
+    ]
+  },
+  {
+    "id": "ncap-050",
+    "question": "When validating a far side sled pulse, how is the velocity difference DV defined and over what time window is it checked?",
+    "ground_truth": "DV = DV1 - DV2 (generic or vehicle pulse minus sled pulse, both integrated from zero), checked up to 120 ms.",
+    "question_type": "lookup",
+    "modality": "formula",
+    "multi_section": false,
+    "sources": [
+      {
+        "doc": "EuroNCAP_Far_Side_Test_Assessment_v1.0.pdf",
+        "pages": [
+          20
+        ],
+        "section": "Appendix I",
+        "evidence": "Calculate the difference DV = DV1"
+      }
+    ]
+  },
+  {
+    "id": "ncap-051",
+    "question": "How is the brake pedal force F4 corrected when the achieved mean deceleration is not about -4 m/s2?",
+    "ground_truth": "F4new = F4original x (-4 / mean acceleration), repeated until the mean deceleration is within range. Both AEB test protocols use this method.",
+    "question_type": "paraphrase",
+    "modality": "formula",
+    "multi_section": false,
+    "sources": [
+      {
+        "doc": "EuroNCAP_AEB_C2C_Test_Protocol_v4.3.1.pdf",
+        "pages": [
+          32
+        ],
+        "section": "A.3.2 Brake Force Confirmation and Iteration Procedure",
+        "evidence": "F4new = F4original"
+      },
+      {
+        "doc": "EuroNCAP_AEB_LSS_VRU_Test_Protocol_v4.5.1.pdf",
+        "pages": [
+          75
+        ],
+        "section": "C.3.2 Brake Force Confirmation and Iteration Procedure",
+        "evidence": "F4new = F4original"
+      }
+    ]
+  },
+  {
+    "id": "ncap-052",
+    "question": "What average illuminance must the VUT path have in night-time CPNA and CPNCO tests?",
+    "ground_truth": "19 lx +/- 3 lx (16-22 lx), averaged over 11 measurement points; CPFA uses 25 lx +/- 5 lx.",
+    "question_type": "lookup",
+    "modality": "formula",
+    "multi_section": false,
+    "sources": [
+      {
+        "doc": "EuroNCAP_AEB_LSS_VRU_Test_Protocol_v4.5.1.pdf",
+        "pages": [
+          56
+        ],
+        "section": "B.4.2 Illuminance at VUT path",
+        "evidence": "Illuminance at VUT path"
+      }
+    ]
+  },
+  {
+    "id": "ncap-053",
+    "question": "What length must the nearside control line Cn of the street lamps have in night-time pedestrian tests?",
+    "ground_truth": "6.4 m +/- 0.1 m (Cn = sqrt(Dn^2 + H^2) = sqrt(4^2 + 5^2) m).",
+    "question_type": "lookup",
+    "modality": "formula",
+    "multi_section": false,
+    "sources": [
+      {
+        "doc": "EuroNCAP_AEB_LSS_VRU_Test_Protocol_v4.5.1.pdf",
+        "pages": [
+          65
+        ],
+        "section": "B.6.1 Requirement test setup adjustment",
+        "evidence": "Cn: 6,4m"
+      }
+    ]
+  },
+  {
+    "id": "ncap-054",
+    "question": "In the VRU headform worked example, how is the correction factor calculated and what is its value?",
+    "ground_truth": "Actual tested score / predicted score = 6.50 / 7.00 = 0.929.",
+    "question_type": "lookup",
+    "modality": "formula",
+    "multi_section": false,
+    "sources": [
+      {
+        "doc": "EuroNCAP_VRU_Assessment_v11.4.pdf",
+        "pages": [
+          10
+        ],
+        "section": "1.3.2.2 Example (headform correction factor)",
+        "evidence": "7.00 = 0.929"
+      }
+    ]
+  },
+  {
+    "id": "ncap-055",
+    "question": "How is the lateral path error defined in the AEB Car-to-Car test protocol?",
+    "ground_truth": "Lateral path error = YVUT error + YGVT error.",
+    "question_type": "lookup",
+    "modality": "formula",
+    "multi_section": false,
+    "sources": [
+      {
+        "doc": "EuroNCAP_AEB_C2C_Test_Protocol_v4.3.1.pdf",
+        "pages": [
+          10
+        ],
+        "section": "3.3 VUT Lateral path error",
+        "evidence": "Lateral path error = YVUT error + YGVT error"
+      }
+    ]
+  },
+  {
+    "id": "ncap-056",
+    "question": "How is the lateral offset d calculated for the AEB motorcyclist oncoming and overtaking test paths?",
+    "ground_truth": "d = d1 + d2 + half of the vehicle width (m).",
+    "question_type": "lookup",
+    "modality": "formula",
+    "multi_section": false,
+    "sources": [
+      {
+        "doc": "EuroNCAP_AEB_LSS_VRU_Test_Protocol_v4.5.1.pdf",
+        "pages": [
+          44
+        ],
+        "section": "7.4.5 Car-to-Motorcyclist oncoming",
+        "evidence": "d = d1 + d2 + Half of the vehicle width"
+      },
+      {
+        "doc": "EuroNCAP_AEB_LSS_VRU_Test_Protocol_v4.5.1.pdf",
+        "pages": [
+          46
+        ],
+        "section": "7.4.6 Car-to-Motorcyclist overtaking",
+        "evidence": "d = d1 + d2 + Half of the vehicle width"
+      }
+    ]
+  },
+  {
+    "id": "ncap-057",
+    "question": "How many points are available for the fitment of Universal, Semi-universal and OEM recommended child restraints?",
+    "ground_truth": "Universal 5 points, Semi-universal 5 points, OEM recommended 2 points.",
+    "question_type": "lookup",
+    "modality": "table",
+    "multi_section": false,
+    "sources": [
+      {
+        "doc": "EuroNCAP_COP_Assessment_v6.4.1.pdf",
+        "pages": [
+          19
+        ],
+        "section": "3.7 CRS Installation Scoring",
+        "evidence": "Semi-universal CRS 5 points"
+      }
+    ]
+  },
+  {
+    "id": "ncap-058",
+    "question": "In the motorcycle oncoming test at 72 km/h, what heading angle and d1 value are used for a lateral velocity of 0.4 m/s?",
+    "ground_truth": "Heading angle 1.15 degrees and d1 = 0.24 m (d2 = 0.80 m, R = 1200 m).",
+    "question_type": "lookup",
+    "modality": "table",
+    "multi_section": false,
+    "sources": [
+      {
+        "doc": "EuroNCAP_AEB_LSS_VRU_Test_Protocol_v4.5.1.pdf",
+        "pages": [
+          44
+        ],
+        "section": "7.4.5 Car-to-Motorcyclist oncoming",
+        "evidence": "VUT@ 72km/h"
+      }
+    ]
+  },
+  {
+    "id": "ncap-059",
+    "question": "What head resultant acceleration limits apply to the Q3 dummy in the frontal impact when there is head contact?",
+    "ground_truth": "4 points at 87 g, 0 points at 100 g, with a sliding scale in between.",
+    "question_type": "lookup",
+    "modality": "table",
+    "multi_section": false,
+    "sources": [
+      {
+        "doc": "EuroNCAP_COP_Assessment_v6.4.1.pdf",
+        "pages": [
+          22
+        ],
+        "section": "4.2.2.1 Head Contact with the CRS",
+        "evidence": "Head Resultant Acceleration, 3msec"
+      }
+    ]
+  },
+  {
+    "id": "ncap-060",
+    "question": "What upper neck tension limits apply to the Q3 dummy in the COP frontal impact assessment?",
+    "ground_truth": "2 points below 1.70 kN, 0 points at 2.62 kN (sliding scale in between).",
+    "question_type": "lookup",
+    "modality": "table",
+    "multi_section": false,
+    "sources": [
+      {
+        "doc": "EuroNCAP_COP_Assessment_v6.4.1.pdf",
+        "pages": [
+          22
+        ],
+        "section": "4.2.2.4 Neck Tension",
+        "evidence": "2 points < 1.70kN"
+      }
+    ]
+  },
+  {
+    "id": "ncap-061",
+    "question": "What minimum amplitude must the sled acceleration channel cover in the far side sled test?",
+    "ground_truth": "150 g (one channel, Ax).",
+    "question_type": "lookup",
+    "modality": "table",
+    "multi_section": false,
+    "sources": [
+      {
+        "doc": "EuroNCAP_Far_Side_Test_Assessment_v1.0.pdf",
+        "pages": [
+          10
+        ],
+        "section": "4.3 Sled Instrumentation",
+        "evidence": "Sled Instrumentation"
+      }
+    ]
+  },
+  {
+    "id": "ncap-062",
+    "question": "What minimum amplitude must the WorldSID head angular velocity channels cover?",
+    "ground_truth": "4000 deg/s (three channels).",
+    "question_type": "lookup",
+    "modality": "table",
+    "multi_section": false,
+    "sources": [
+      {
+        "doc": "EuroNCAP_Far_Side_Test_Assessment_v1.0.pdf",
+        "pages": [
+          9
+        ],
+        "section": "4.2 Dummy and instrumentation",
+        "evidence": "4000deg/sec"
+      }
+    ]
+  },
+  {
+    "id": "ncap-063",
+    "question": "What colour does a headform test location with an HIC15 of 1200 receive?",
+    "ground_truth": "Orange (1000 <= HIC15 < 1350).",
+    "question_type": "paraphrase",
+    "modality": "table",
+    "multi_section": false,
+    "sources": [
+      {
+        "doc": "EuroNCAP_VRU_Assessment_v11.4.pdf",
+        "pages": [
+          13
+        ],
+        "section": "1.3.3.1 Headform results",
+        "evidence": "1000 ≤ HIC15 < 1350"
+      },
+      {
+        "doc": "EuroNCAP_VRU_Assessment_v11.4.pdf",
+        "pages": [
+          7
+        ],
+        "section": "1.1.1 Headform",
+        "evidence": "1000 ≤ HIC15 < 1350"
+      }
+    ]
+  },
+  {
+    "id": "ncap-064",
+    "question": "Which colour is used for an aPLI or upper legform grid point that scores 0.6?",
+    "ground_truth": "Orange (0.500 <= grid point score < 0.750).",
+    "question_type": "paraphrase",
+    "modality": "table",
+    "multi_section": false,
+    "sources": [
+      {
+        "doc": "EuroNCAP_VRU_Assessment_v11.4.pdf",
+        "pages": [
+          13
+        ],
+        "section": "1.3.3.2 aPLI & upper legform results",
+        "evidence": "0.500 <= grid point score < 0.750"
+      }
+    ]
+  },
+  {
+    "id": "ncap-065",
+    "question": "In the overall rating flowchart, what happens when a vehicle does not meet the balance criteria?",
+    "ground_truth": "The overall star rating is downgraded (the flowchart routes 'No' to Downgrade).",
+    "question_type": "paraphrase",
+    "modality": "diagram",
+    "multi_section": false,
+    "sources": [
+      {
+        "doc": "EuroNCAP_Overall_Rating_v9.0.1.pdf",
+        "pages": [
+          8
+        ],
+        "section": "Appendix I",
+        "evidence": "Flowchart for the Calculation of the Overall Star Rating"
+      }
+    ]
+  },
+  {
+    "id": "ncap-066",
+    "question": "When must a blind spot monitoring system provide visual information to pass the test?",
+    "ground_truth": "Continuously while the front end of the test target is within the red areas shown in the blind spot assessment diagram (Figure 4-1).",
+    "question_type": "lookup",
+    "modality": "diagram",
+    "multi_section": false,
+    "sources": [
+      {
+        "doc": "EuroNCAP_SA_Collision_Avoidance_Assessment_v10.4.1.pdf",
+        "pages": [
+          17
+        ],
+        "section": "4.3.1.1 Blind spot monitoring",
+        "evidence": "Blind spot monitoring scenario assessment"
+      }
+    ]
+  },
+  {
+    "id": "ncap-067",
+    "question": "For a far side sled pulse to be accepted, up to what time must all DV values stay inside the acceptance zone?",
+    "ground_truth": "Up to 120 ms; if some DV values fall outside the zone, the sled pulse is less severe and is not accepted.",
+    "question_type": "lookup",
+    "modality": "diagram",
+    "multi_section": false,
+    "sources": [
+      {
+        "doc": "EuroNCAP_Far_Side_Test_Assessment_v1.0.pdf",
+        "pages": [
+          20
+        ],
+        "section": "Appendix I",
+        "evidence": "If all the DV values up to 120 ms"
+      }
+    ]
+  },
+  {
+    "id": "ncap-068",
+    "question": "How is the virtual profiled line around the front of the VUT defined?",
+    "ground_truth": "By straight line segments connecting seven points equally distributed over the vehicle width minus 50 mm on each side (Figure 3-4).",
+    "question_type": "paraphrase",
+    "modality": "diagram",
+    "multi_section": false,
+    "sources": [
+      {
+        "doc": "EuroNCAP_AEB_C2C_Test_Protocol_v4.3.1.pdf",
+        "pages": [
+          11
+        ],
+        "section": "3.5 Profiles for impact speed determination",
+        "evidence": "VUT Front bumper profile"
+      }
+    ]
+  },
+  {
+    "id": "ncap-069",
+    "question": "What happens to a child restraint's dynamic score if the child dummy is ejected during the impact?",
+    "ground_truth": "The CRS gets zero points for its dynamic performance in both front and side impact.",
+    "question_type": "paraphrase",
+    "modality": "text",
+    "multi_section": false,
+    "sources": [
+      {
+        "doc": "EuroNCAP_COP_Assessment_v6.4.1.pdf",
+        "pages": [
+          21
+        ],
+        "section": "4.1 Ejection",
+        "evidence": "awarded zero points for its dynamic"
+      }
+    ]
+  },
+  {
+    "id": "ncap-070",
+    "question": "How many points remain achievable in a COP dynamic test when the dummy's head contacts the vehicle?",
+    "ground_truth": "4 points (neck and chest); the head scores zero.",
+    "question_type": "lookup",
+    "modality": "text",
+    "multi_section": false,
+    "sources": [
+      {
+        "doc": "EuroNCAP_COP_Assessment_v6.4.1.pdf",
+        "pages": [
+          21
+        ],
+        "section": "4.2 Head Contact with the Vehicle",
+        "evidence": "maximum achievable number of points in that test to 4 points"
+      }
+    ]
+  },
+  {
+    "id": "ncap-071",
+    "question": "At what temperature must the WorldSID dummy be stabilised for far side tests?",
+    "ground_truth": "Between 20.6 and 22.2 degrees C.",
+    "question_type": "lookup",
+    "modality": "text",
+    "multi_section": false,
+    "sources": [
+      {
+        "doc": "EuroNCAP_Far_Side_Test_Assessment_v1.0.pdf",
+        "pages": [
+          9
+        ],
+        "section": "4.2 Dummy and instrumentation",
+        "evidence": "20.6oC to 22.2oC"
+      }
+    ]
+  },
+  {
+    "id": "ncap-072",
+    "question": "Which ISO standard must the far side WorldSID dummy conform to?",
+    "ground_truth": "ISO 15830, parts 1-5.",
+    "question_type": "acronym",
+    "modality": "text",
+    "multi_section": false,
+    "sources": [
+      {
+        "doc": "EuroNCAP_Far_Side_Test_Assessment_v1.0.pdf",
+        "pages": [
+          9
+        ],
+        "section": "4.2 Dummy and instrumentation",
+        "evidence": "ISO 15830"
+      }
+    ]
+  },
+  {
+    "id": "ncap-073",
+    "question": "In the AEB Car-to-Car protocol, when does T0 start for scenarios involving steering?",
+    "ground_truth": "1 s before Tsteer (otherwise T0 = TTC 4 s).",
+    "question_type": "lookup",
+    "modality": "text",
+    "multi_section": false,
+    "sources": [
+      {
+        "doc": "EuroNCAP_AEB_C2C_Test_Protocol_v4.3.1.pdf",
+        "pages": [
+          12
+        ],
+        "section": "4.1.1 Time",
+        "evidence": "T0 is 1s. before Tsteer"
+      }
+    ]
+  },
+  {
+    "id": "ncap-074",
+    "question": "How many system check runs may be performed before AEB Car-to-Car testing begins?",
+    "ground_truth": "A maximum of ten runs, at the lowest speed the system is supposed to work.",
+    "question_type": "lookup",
+    "modality": "text",
+    "multi_section": false,
+    "sources": [
+      {
+        "doc": "EuroNCAP_AEB_C2C_Test_Protocol_v4.3.1.pdf",
+        "pages": [
+          21
+        ],
+        "section": "8.1.4 AEB/FCW System Check",
+        "evidence": "maximum of ten runs"
+      }
+    ]
+  },
+  {
+    "id": "ncap-075",
+    "question": "For which car-to-car scenarios are verification tests conducted at all test points?",
+    "ground_truth": "CCRb and CCFtap.",
+    "question_type": "acronym",
+    "modality": "text",
+    "multi_section": false,
+    "sources": [
+      {
+        "doc": "EuroNCAP_AEB_C2C_Test_Protocol_v4.3.1.pdf",
+        "pages": [
+          21
+        ],
+        "section": "8.2 Test Scenarios",
+        "evidence": "For CCRb and CCFtap verification tests"
+      }
+    ]
+  },
+  {
+    "id": "ncap-076",
+    "question": "What weight does Safety Assist carry in the overall rating, and what is the maximum Lane Support Systems score within Safety Assist?",
+    "ground_truth": "Safety Assist is weighted 20%; Lane Support Systems can score up to 3.00 points.",
+    "question_type": "lookup",
+    "modality": "table",
+    "multi_section": true,
+    "sources": [
+      {
+        "doc": "EuroNCAP_Overall_Rating_v9.0.1.pdf",
+        "pages": [
+          5
+        ],
+        "section": "2.2 Weight Factors and Limits",
+        "evidence": "Box 4: Safety Assist"
+      },
+      {
+        "doc": "EuroNCAP_SA_Collision_Avoidance_Assessment_v10.4.1.pdf",
+        "pages": [
+          21
+        ],
+        "section": "4.3.4 Total LSS Score",
+        "evidence": "Total LSS Score"
+      }
+    ]
+  },
+  {
+    "id": "ncap-077",
+    "question": "How is the AEB Car-to-Car total score calculated, and what verdict does a total of 5 points receive?",
+    "ground_truth": "A weighted sum of the CCR, CCFtap, CCCscp, CCFho and HMI scores; 5 points is Adequate (4.501-6.750).",
+    "question_type": "paraphrase",
+    "modality": "formula",
+    "multi_section": true,
+    "sources": [
+      {
+        "doc": "EuroNCAP_SA_Collision_Avoidance_Assessment_v10.4.1.pdf",
+        "pages": [
+          14
+        ],
+        "section": "3.3.7 Total AEB Car-to-Car Score",
+        "evidence": "Total AEB Car-to-Car Score"
+      },
+      {
+        "doc": "EuroNCAP_SA_Collision_Avoidance_Assessment_v10.4.1.pdf",
+        "pages": [
+          15
+        ],
+        "section": "3.4 Visualisation",
+        "evidence": "4.501 – 6.750 points"
+      }
+    ]
+  },
+  {
+    "id": "ncap-078",
+    "question": "What is the default T0 in the AEB Car-to-Car protocol, and how is T0 defined for CCRb?",
+    "ground_truth": "By default T0 = TTC 4 s; for CCRb T0 = TGVT_deceleration_start - 1 s.",
+    "question_type": "lookup",
+    "modality": "text",
+    "multi_section": true,
+    "sources": [
+      {
+        "doc": "EuroNCAP_AEB_C2C_Test_Protocol_v4.3.1.pdf",
+        "pages": [
+          12
+        ],
+        "section": "4.1.1 Time",
+        "evidence": "Unless otherwise stated T0 = TTC 4s"
+      },
+      {
+        "doc": "EuroNCAP_AEB_C2C_Test_Protocol_v4.3.1.pdf",
+        "pages": [
+          22
+        ],
+        "section": "8.2.2.3 Car-to-Car Rear braking",
+        "evidence": "For CCRb T0 = TGVT_deceleration_start"
+      }
+    ]
+  },
+  {
+    "id": "ncap-079",
+    "question": "What is the CCFhol scenario, and how many points does a head-on scenario earn for a speed reduction of at least 20 km/h?",
+    "ground_truth": "An oncoming vehicle moves into the lane to overtake and the fronts collide; 0.25 points per scenario.",
+    "question_type": "acronym",
+    "modality": "text",
+    "multi_section": true,
+    "sources": [
+      {
+        "doc": "EuroNCAP_SA_Collision_Avoidance_Assessment_v10.4.1.pdf",
+        "pages": [
+          7
+        ],
+        "section": "3.2.2 Test Scenarios",
+        "evidence": "Car-to-Car Front Head-On Lane change (CCFhol)"
+      },
+      {
+        "doc": "EuroNCAP_SA_Collision_Avoidance_Assessment_v10.4.1.pdf",
+        "pages": [
+          13
+        ],
+        "section": "3.3.5 Car-to-car front head on",
+        "evidence": "0.25 points are awarded if a speed reduction"
+      }
+    ]
+  },
+  {
+    "id": "ncap-080",
+    "question": "How many points does the VRU headform zone carry, and what headform score does the protocol's worked example reach?",
+    "ground_truth": "18 points maximum; the worked example scores 58.632% x 18 = 10.554 points.",
+    "question_type": "lookup",
+    "modality": "formula",
+    "multi_section": true,
+    "sources": [
+      {
+        "doc": "EuroNCAP_VRU_Assessment_v11.4.pdf",
+        "pages": [
+          7
+        ],
+        "section": "1.3.1 Scoring",
+        "evidence": "A maximum of 18 points are available for the headform"
+      },
+      {
+        "doc": "EuroNCAP_VRU_Assessment_v11.4.pdf",
+        "pages": [
+          10
+        ],
+        "section": "1.3.2.2 Example (headform correction factor)",
+        "evidence": "58.632% x 18 = 10.554 points"
+      }
+    ]
+  },
+  {
+    "id": "ncap-081",
+    "question": "Which dummy is used in the far side sled tests, and which two sled pulses are required?",
+    "ground_truth": "A WorldSID 50th percentile male; one 60 km/h AE-MDB B-pillar pulse and one 32 km/h 75 degree pole pulse.",
+    "question_type": "acronym",
+    "modality": "text",
+    "multi_section": true,
+    "sources": [
+      {
+        "doc": "EuroNCAP_Far_Side_Test_Assessment_v1.0.pdf",
+        "pages": [
+          9
+        ],
+        "section": "4.2 Dummy and instrumentation",
+        "evidence": "A WorldSID 50th percentile male test dummy shall be used"
+      },
+      {
+        "doc": "EuroNCAP_Far_Side_Test_Assessment_v1.0.pdf",
+        "pages": [
+          8
+        ],
+        "section": "4.1 Sled Acceleration Pulses",
+        "evidence": "Two sled tests are required"
+      }
+    ]
+  },
+  {
+    "id": "ncap-082",
+    "question": "How many child restraints must the manufacturer recommend, and how many points does the OEM recommended CRS fitment score carry?",
+    "ground_truth": "Two CRS (18 month and 3 year old); the OEM recommended CRS fitment is worth 2 points.",
+    "question_type": "lookup",
+    "modality": "text",
+    "multi_section": true,
+    "sources": [
+      {
+        "doc": "EuroNCAP_COP_Assessment_v6.4.1.pdf",
+        "pages": [
+          6
+        ],
+        "section": "2.1 Manufacturer's Recommendation",
+        "evidence": "must recommend two CRS"
+      },
+      {
+        "doc": "EuroNCAP_COP_Assessment_v6.4.1.pdf",
+        "pages": [
+          19
+        ],
+        "section": "3.7 CRS Installation Scoring",
+        "evidence": "OEM Recommended CRS 2 points"
+      }
+    ]
+  },
+  {
+    "id": "ncap-083",
+    "question": "What subsystem impact score is needed for AEB/LSS VRU points, and how many points are available in total for passive VRU protection?",
+    "ground_truth": "At least 18 points in the subsystem tests; 36 points in total for pedestrian and cyclist impact protection.",
+    "question_type": "paraphrase",
+    "modality": "text",
+    "multi_section": true,
+    "sources": [
+      {
+        "doc": "EuroNCAP_VRU_Assessment_v11.4.pdf",
+        "pages": [
+          20
+        ],
+        "section": "2.3 Criteria and Scoring",
+        "evidence": "score 18 or more points in the subsystem tests"
+      },
+      {
+        "doc": "EuroNCAP_VRU_Assessment_v11.4.pdf",
+        "pages": [
+          8
+        ],
+        "section": "1.3.1 Scoring",
+        "evidence": "A total of 36 points are available"
+      }
+    ]
   }
 ]

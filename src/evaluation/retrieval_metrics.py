@@ -34,6 +34,15 @@ def recall_at_k(actual, predicted, k):
     
     return hits / len(actual)
 
+def hit_at_k(actual, predicted, k):
+    """
+    1.0 if any relevant item is in the top K, else 0.0. Used as recall when the
+    relevant items are alternatives (each one answers the question on its own).
+    """
+    if not actual:
+        return 0.0
+    return 1.0 if set(predicted[:k]) & set(actual) else 0.0
+
 def rr_at_k(actual, predicted, k):
     """
     Calculates Reciprocal Rank (RR)@K for a single user/query.

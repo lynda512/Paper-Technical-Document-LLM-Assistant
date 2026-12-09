@@ -1,5 +1,6 @@
 from src.evaluation.retrieval_metrics import (
     evaluate_metrics,
+    hit_at_k,
     precision_at_k,
     recall_at_k,
     rr_at_k,
@@ -23,6 +24,12 @@ def test_rr_at_k_finds_first_hit():
 
 def test_rr_at_k_no_hit_returns_zero():
     assert rr_at_k([1, 2], [3, 4, 5], k=3) == 0.0
+
+
+def test_hit_at_k_counts_any_alternative_page_as_full_hit():
+    assert hit_at_k(ACTUAL, PREDICTED, k=5) == 1.0
+    assert hit_at_k(ACTUAL, PREDICTED, k=1) == 0.0
+    assert hit_at_k([], PREDICTED, k=5) == 0.0
 
 
 def test_empty_actual_returns_zero_for_all_metrics():

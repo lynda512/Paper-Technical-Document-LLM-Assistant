@@ -34,7 +34,7 @@ _PROJECT_ROOT = Path(__file__).resolve().parents[2]
 if str(_PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(_PROJECT_ROOT))
 
-from src.evaluation.retrieval_metrics import precision_at_k, recall_at_k, rr_at_k
+from src.evaluation.retrieval_metrics import hit_at_k, precision_at_k, recall_at_k, rr_at_k
 from src.ingestion.pdf_loader import load_pdfs_from_dir
 from src.preprocessing.chunker import RecursiveChunker
 from src.config import DEFAULT_RERANKER, get_settings
@@ -138,18 +138,22 @@ def chunk_to_item(chunk, gt):
     return keys[0] if keys else "unknown"
 
 
-def summarize_by_tag(per_question: pd.DataFrame, k: int) -> pd.DataFrame:
+BREAKDOWNS = ["question_type", "modality", "scope"]  # per-question columns summarized separately
+
+
+def summarize_by(per_question: pd.DataFrame, column: str, k: int) -> pd.DataFrame:
     """
-    Mean metrics per (chunk_size, retriever, tag), plus an "all" row per config.
-    Shows whether a setup's gain holds across question types (e.g. paraphrases,
-    where keyword search has less to match) or comes from one type alone.
+    Mean metrics per (chunk_size, retriever, <column> value), plus an "all" row per config.
+    Shows whether a setup's gain holds across question types or answer modalities
+    (e.g. paraphrases, where keyword search has less to match) or comes from one alone.
     """
     metrics = [f"precision@{k}", f"recall@{k}", f"mrr@{k}"]
     keys = ["chunk_size", "retriever"]
-    groups = [per_question.groupby(keys + ["tag"], sort=False), per_question.groupby(keys, sort=False)]
-    by_tag, overall = (g[metrics].mean().assign(n_questions=g.size()) for g in groups)
-    overall = overall.assign(tag="all").set_index("tag", append=True)
-    return pd.concat([by_tag, overall]).reset_index()
+    groups = [per_question.groupby(keys + [column], sort=False), per_question.groupby(keys, sort=False)]
+    by_value, overall = (g[metrics].mean().assign(n_questions=g.size()) for g in groups)
+    overall = overall.assign(**{column: "all"}).set_index(column, append=True)
+    out = pd.concat([by_value, overall]).reset_index().rename(columns={column: "group"})
+    return out.assign(breakdown=column)
 
 
 def run_config(testset, chunk_size, retriever_type, k, with_generation, evaluator, papers_dir, store_dir):
@@ -165,13 +169,19 @@ def run_config(testset, chunk_size, retriever_type, k, with_generation, evaluato
             continue
         chunks = pipe.retrieve(ex["question"], k)
         predicted = [chunk_to_item(c, gt) for c in chunks]
+        multi = ex.get("multi_section", False)
         p.append(precision_at_k(gt, predicted, k))
-        r.append(recall_at_k(gt, predicted, k))
+        # Several labelled pages are either all needed (multi-section answer: share found)
+        # or alternatives that each answer the question (any one found is a full hit).
+        r.append(recall_at_k(gt, predicted, k) if multi else hit_at_k(gt, predicted, k))
         rr.append(rr_at_k(gt, predicted, k))
         records.append({
             "chunk_size": chunk_size,
             "retriever": retriever_type,
-            "tag": ex.get("tag", "untagged"),
+            "question_type": ex.get("question_type", ex.get("tag", "untagged")),
+            "modality": ex.get("modality", "untagged"),
+            "scope": "multi-section" if multi else "single-section",
+            "id": ex.get("id", ""),
             "question": ex["question"],
             f"precision@{k}": p[-1],
             f"recall@{k}": r[-1],
@@ -239,17 +249,18 @@ def main():
     per_question.round(3).to_csv(per_question_path, index=False)
     saved = [out, per_question_path]
 
-    if per_question["tag"].nunique() > 1:
-        by_tag = summarize_by_tag(per_question, args.k).round(3)
-        by_tag_path = out.with_name(f"{out.stem}_by_tag.csv")
-        by_tag.to_csv(by_tag_path, index=False)
-        saved.append(by_tag_path)
-        print(f"\nRecall@{args.k} by question type:")
-        print(by_tag.pivot_table(index=["tag", "chunk_size"], columns="retriever",
-                                 values=f"recall@{args.k}", sort=False).to_string())
-        print(f"\nMRR@{args.k} by question type:")
-        print(by_tag.pivot_table(index=["tag", "chunk_size"], columns="retriever",
-                                 values=f"mrr@{args.k}", sort=False).to_string())
+    breakdowns = [summarize_by(per_question, col, args.k) for col in BREAKDOWNS
+                  if per_question[col].nunique() > 1]
+    if breakdowns:
+        breakdown = pd.concat(breakdowns).round(3)
+        breakdown_path = out.with_name(f"{out.stem}_breakdown.csv")
+        breakdown.to_csv(breakdown_path, index=False)
+        saved.append(breakdown_path)
+        for name, part in breakdown.groupby("breakdown", sort=False):
+            for metric in (f"recall@{args.k}", f"mrr@{args.k}"):
+                print(f"\n{metric} by {name}:")
+                print(part.pivot_table(index=["group", "chunk_size"], columns="retriever",
+                                       values=metric, sort=False).to_string())
 
     print("\nSaved to " + ", ".join(str(x) for x in saved))
 
