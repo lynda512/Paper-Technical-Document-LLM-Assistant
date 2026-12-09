@@ -1,47 +1,36 @@
-import os
 import streamlit as st
-from pathlib import Path
 import time
 
 # Professionalized modules for document ingestion and processing
-from src.ingestion.pdf_loader import load_pdf_pages 
-from src.preprocessing.chunker import RecursiveChunker 
-from src.rag_pipeline.pipeline import RAGPipeline, RAGConfig, retrieval_settings_from_env
+from src.config import get_settings
+from src.ingestion.pdf_loader import load_pdf_pages
+from src.preprocessing.chunker import RecursiveChunker
+from src.rag_pipeline.pipeline import RAGPipeline
 
 # --- 1. Configuration & Persistence ---
 st.set_page_config(page_title="AI Engineering Assistant", layout="wide")
-DATA_DIR = Path("data")
-RAW_DIR = DATA_DIR / "raw_papers"
-PERSIST_DIR = DATA_DIR / "vector_store"
+settings = get_settings()  # env vars / .env, validated (see src/config.py)
+RAW_DIR = settings.raw_dir
 
 # Ensure directories exist for persistent storage
 RAW_DIR.mkdir(parents=True, exist_ok=True)
-PERSIST_DIR.mkdir(parents=True, exist_ok=True)
+settings.persist_dir.mkdir(parents=True, exist_ok=True)
 
 @st.cache_resource
 def get_pipeline():
-    """Initializes the RAG pipeline with optimized local model configurations."""
-    cfg = RAGConfig(
-        embedding_model="sentence-transformers/all-MiniLM-L6-v2",
-        # Points to the Llama 3 8B Instruct model running in LM Studio
-        llm_model="llama-3-8b-local", 
-        persist_dir=str(PERSIST_DIR),
-        top_k=4,
-        vector_store=os.getenv("VECTOR_STORE", "qdrant"),
-        qdrant_url=os.getenv("QDRANT_URL") or None,
-        **retrieval_settings_from_env(),
-    )
-    return RAGPipeline(cfg)
+    """Initializes the RAG pipeline from the shared application settings."""
+    return RAGPipeline(settings.rag_config())
 
 # Initialize components
 pipeline = get_pipeline()
-chunker = RecursiveChunker(chunk_size=800, chunk_overlap=150)
+chunker = RecursiveChunker(chunk_size=settings.chunk_size, chunk_overlap=settings.chunk_overlap)
 
 # --- 2. Sidebar - Status & Maintenance ---
 with st.sidebar:
     st.header("System Status")
-    st.info("LLM: Llama 3 8B (via Local Inference)")
+    st.info(f"LLM: {settings.llm_model_name} (via Local Inference)")
     cfg = pipeline.cfg
+    st.info(f"Chunks: {settings.chunk_size} chars, {settings.chunk_overlap} overlap")
     st.success(f"Vector Store: {cfg.vector_store.capitalize()}")
     st.info(f"Retrieval: {cfg.retrieval_mode}" + (f" + rerank ({cfg.reranker_model})" if cfg.reranker_model else ""))
     st.markdown("---")

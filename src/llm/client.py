@@ -1,14 +1,20 @@
 import os
 import openai
-from typing import List, Dict
+from typing import Dict, List, Optional
 
 class LLMClient:
-    def __init__(self, model_name: str = "local-model"):
-        # LLM_BASE_URL lets this reach a host-machine LM Studio server from
-        # inside a container (e.g. http://host.docker.internal:1234/v1).
-        self.api_base = os.getenv("LLM_BASE_URL", "http://127.0.0.1:1234/v1")
-        self.api_key = os.getenv("LLM_API_KEY", "lm-studio")
-        self.model_name = os.getenv("LLM_MODEL_NAME", "meta-llama-3-8b-instruct")
+    def __init__(
+        self,
+        model_name: Optional[str] = None,
+        base_url: Optional[str] = None,
+        api_key: Optional[str] = None,
+    ):
+        # Explicit arguments (from src.config.Settings via RAGConfig) win; otherwise fall
+        # back to the env vars. LLM_BASE_URL lets this reach a host-machine LM Studio
+        # server from inside a container (e.g. http://host.docker.internal:1234/v1).
+        self.api_base = base_url or os.getenv("LLM_BASE_URL", "http://127.0.0.1:1234/v1")
+        self.api_key = api_key or os.getenv("LLM_API_KEY", "lm-studio")
+        self.model_name = model_name or os.getenv("LLM_MODEL_NAME", "meta-llama-3-8b-instruct")
 
         self.client = openai.OpenAI(
             base_url=self.api_base,

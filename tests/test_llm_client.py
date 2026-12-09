@@ -19,6 +19,17 @@ def test_reads_config_from_env_vars(monkeypatch):
     )
 
 
+def test_explicit_args_override_env_vars(monkeypatch):
+    # RAGPipeline passes the validated settings explicitly; they must win over the env.
+    monkeypatch.setenv("LLM_MODEL_NAME", "env-model")
+    monkeypatch.setenv("LLM_BASE_URL", "http://env-host/v1")
+
+    with patch("src.llm.client.openai.OpenAI"):
+        client = LLMClient("cfg-model", base_url="http://cfg-host/v1", api_key="cfg-key")
+
+    assert (client.model_name, client.api_base, client.api_key) == ("cfg-model", "http://cfg-host/v1", "cfg-key")
+
+
 def test_chat_returns_success_dict_on_valid_response(monkeypatch):
     monkeypatch.delenv("LLM_BASE_URL", raising=False)
     with patch("src.llm.client.openai.OpenAI") as mock_openai_cls:

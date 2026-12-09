@@ -1,43 +1,30 @@
-import os
 import shutil
-from pathlib import Path
 from typing import List, Optional
 
 from fastapi import FastAPI, File, HTTPException, UploadFile
 from pydantic import BaseModel
 
+from src.config import get_settings
 from src.ingestion.pdf_loader import load_pdf_pages
 from src.preprocessing.chunker import RecursiveChunker
-from src.rag_pipeline.pipeline import RAGConfig, RAGPipeline, retrieval_settings_from_env
+from src.rag_pipeline.pipeline import RAGPipeline
 
-DATA_DIR = Path(os.getenv("DATA_DIR", "data"))
-RAW_DIR = DATA_DIR / "raw_papers"
-PERSIST_DIR = DATA_DIR / "vector_store"
+settings = get_settings()
+RAW_DIR = settings.raw_dir
+PERSIST_DIR = settings.persist_dir
 RAW_DIR.mkdir(parents=True, exist_ok=True)
 PERSIST_DIR.mkdir(parents=True, exist_ok=True)
 
-CHUNK_SIZE = int(os.getenv("CHUNK_SIZE", "800"))
-CHUNK_OVERLAP = int(os.getenv("CHUNK_OVERLAP", "150"))
-
 app = FastAPI(title="Paper Technical Document Assistant API")
 
-_chunker = RecursiveChunker(chunk_size=CHUNK_SIZE, chunk_overlap=CHUNK_OVERLAP)
+_chunker = RecursiveChunker(chunk_size=settings.chunk_size, chunk_overlap=settings.chunk_overlap)
 _pipeline: Optional[RAGPipeline] = None
 
 
 def get_pipeline() -> RAGPipeline:
     global _pipeline
     if _pipeline is None:
-        cfg = RAGConfig(
-            embedding_model=os.getenv("EMBEDDING_MODEL", "sentence-transformers/all-MiniLM-L6-v2"),
-            llm_model=os.getenv("LLM_MODEL", "llama-3-8b-local"),
-            persist_dir=str(PERSIST_DIR),
-            top_k=int(os.getenv("TOP_K", "4")),
-            vector_store=os.getenv("VECTOR_STORE", "qdrant"),
-            qdrant_url=os.getenv("QDRANT_URL") or None,
-            **retrieval_settings_from_env(),
-        )
-        _pipeline = RAGPipeline(cfg)
+        _pipeline = RAGPipeline(settings.rag_config(persist_dir=PERSIST_DIR))
     return _pipeline
 
 

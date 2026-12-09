@@ -9,6 +9,8 @@ services:
       - LLM_MODEL_NAME=${LLM_MODEL_NAME:-meta-llama-3-8b-instruct}
       - EMBEDDING_MODEL=${EMBEDDING_MODEL:-sentence-transformers/all-MiniLM-L6-v2}
       - TOP_K=${TOP_K:-4}
+      - CHUNK_SIZE=${CHUNK_SIZE:-1024}
+      - CHUNK_OVERLAP=${CHUNK_OVERLAP:-256}
       - VECTOR_STORE=${VECTOR_STORE:-qdrant}
       - QDRANT_URL=${QDRANT_URL:-http://qdrant:6333}
       - RETRIEVAL_MODE=${RETRIEVAL_MODE:-hybrid}      # dense + BM25 + RRF; "dense" for vectors only

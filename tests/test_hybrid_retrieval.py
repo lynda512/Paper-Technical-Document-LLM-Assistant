@@ -1,6 +1,6 @@
 import pytest
 
-from src.rag_pipeline.pipeline import DEFAULT_RERANKER, RAGConfig, make_retriever, retrieval_settings_from_env
+from src.rag_pipeline.pipeline import RAGConfig, make_retriever
 from src.retrieval.bm25 import BM25Retriever, tokenize
 from src.retrieval.fusion import reciprocal_rank_fusion
 from src.retrieval.hybrid import HybridRetriever
@@ -138,18 +138,3 @@ def test_make_retriever_builds_hybrid_and_rejects_rerank_without_hybrid(tmp_path
     with pytest.raises(ValueError):
         make_retriever(RAGConfig("x", "y", str(tmp_path / "2"), reranker_model="some/model"))
 
-
-# --- App/API defaults -------------------------------------------------------
-
-def test_env_defaults_to_hybrid_with_reranker():
-    assert retrieval_settings_from_env({}) == {"retrieval_mode": "hybrid", "reranker_model": DEFAULT_RERANKER}
-
-
-@pytest.mark.parametrize("value", ["none", "None", ""])
-def test_env_reranker_can_be_disabled(value):
-    assert retrieval_settings_from_env({"RERANKER_MODEL": value})["reranker_model"] is None
-
-
-def test_env_dense_mode_drops_default_reranker():
-    # RETRIEVAL_MODE=dense alone must give a valid config (make_retriever rejects dense + reranker).
-    assert retrieval_settings_from_env({"RETRIEVAL_MODE": "dense"}) == {"retrieval_mode": "dense", "reranker_model": None}

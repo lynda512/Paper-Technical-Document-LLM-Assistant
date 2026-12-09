@@ -1,6 +1,5 @@
 from dataclasses import dataclass, field
-from typing import List, Dict, Any, Mapping, Optional
-import os
+from typing import List, Dict, Any, Optional
 import time
 import logging
 
@@ -28,26 +27,9 @@ class RAGConfig:
     # Cross-encoder applied to the hybrid candidate pool; None disables reranking.
     reranker_model: Optional[str] = None
     candidate_k: int = 20  # candidates each first-stage retriever contributes in hybrid mode
-
-
-DEFAULT_RERANKER = "cross-encoder/ms-marco-MiniLM-L-6-v2"
-
-
-def retrieval_settings_from_env(env: Optional[Mapping[str, str]] = None) -> Dict[str, Any]:
-    """
-    App/API retrieval defaults: hybrid + cross-encoder reranking, the best setup in the
-    Euro NCAP retrieval ablation (see README "Evaluation").
-
-    RETRIEVAL_MODE: "hybrid" (default) or "dense".
-    RERANKER_MODEL: HF cross-encoder id; "none" or empty disables it. Only used in hybrid
-    mode, so RETRIEVAL_MODE=dense on its own is enough to fall back to plain dense search.
-    """
-    env = os.environ if env is None else env
-    mode = env.get("RETRIEVAL_MODE", "hybrid")
-    reranker = env.get("RERANKER_MODEL", DEFAULT_RERANKER).strip()
-    if mode != "hybrid" or reranker.lower() in ("", "none"):
-        reranker = None
-    return {"retrieval_mode": mode, "reranker_model": reranker}
+    # OpenAI-compatible LLM endpoint; None falls back to LLM_BASE_URL / LLM_API_KEY.
+    llm_base_url: Optional[str] = None
+    llm_api_key: Optional[str] = None
 
 
 def make_retriever(cfg: RAGConfig):
@@ -81,7 +63,7 @@ class RAGPipeline:
         self.embedder = Embedder(cfg.embedding_model)
         self.cfg = cfg
         self.retriever = make_retriever(cfg)
-        self.llm = LLMClient(cfg.llm_model)
+        self.llm = LLMClient(cfg.llm_model, base_url=cfg.llm_base_url, api_key=cfg.llm_api_key)
         self.top_k = cfg.top_k
         self.temperature = cfg.llm_temperature
 

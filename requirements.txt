@@ -32,6 +32,9 @@ datasets
 pytest
 httpx
 
+# Configuration (src/config.py: validated settings from env vars / .env)
+pydantic-settings
+
 # Utilities
 python-dotenv
 pathlib

@@ -114,13 +114,15 @@ flowchart TD
   - `SYSTEM_PROMPT`: instructs the model to answer *only* from the provided context and to stay concise.  
   - `build_user_prompt(question, context)`: builds the user message sent to the LLM.
 
+- `src/config.py`  
+  - `Settings` (`pydantic-settings`): every app/API setting in one typed class, read from environment variables or `.env` and validated at startup. A typo like `RETRIEVAL_MODE=hybird` or a chunk overlap larger than the chunk size fails immediately with a clear error. `settings.rag_config()` builds the pipeline config from it.
+
 - `src/llm/client.py`  
   - `LLMClient`: HTTP client for a local LLM endpoint (e.g. LM Studio), returning structured responses used by the pipeline.
 
 - `src/rag_pipeline/pipeline.py`  
   - `RAGConfig`: configuration for embedding model, LLM model id, vector store backend (`qdrant`/`chroma`), store path or Qdrant URL, retrieval mode (`dense`/`hybrid`), optional reranker model, `top_k`, and temperature.
   - `make_retriever(cfg)`: builds the configured vector store, wrapped in `HybridRetriever` for hybrid mode.
-  - `retrieval_settings_from_env()`: the app/API defaults (hybrid + reranker), overridable via `RETRIEVAL_MODE` / `RERANKER_MODEL`.
   - `RAGPipeline.index_chunks(chunks)`: embeds chunks and upserts them into the vector store with full metadata. 
   - `RAGPipeline.answer(question)`:  
     - embeds question → retrieves top‑k chunks → formats traceable context → calls LLM → returns answer, citations, latency, retrieval count.
@@ -150,16 +152,15 @@ Requirements include:
 
 ### 2. Start your local LLM server
 
-Run Llama 3 (or another instruct model) in a tool like **LM Studio** and expose an HTTP endpoint matching the configuration in `src/llm/client.py` and `config/model.yaml`.
+Run Llama 3 (or another instruct model) in a tool like **LM Studio** with its
+OpenAI-compatible server enabled (by default `http://127.0.0.1:1234/v1`).
 
-Update `config/model.yaml` if needed:
+All settings have working defaults. To change any of them, copy `.env.example` to
+`.env` and edit it, or set the variables in your shell. See
+[Configuration](#configuration) for the full list.
 
 ```
-embedding_model: "sentence-transformers/all-MiniLM-L6-v2"
-llm_model: "llama-3-8b-local"
-max_context_tokens: 3000
-temperature: 0.1
-top_k: 4
+cp .env.example .env
 ```
 
 ### 3. Launch the Streamlit app
@@ -249,12 +250,17 @@ Interactive API docs are available at `http://localhost:8000/docs`.
 
 ### Configuration
 
-All of these can be overridden as environment variables (e.g. in a `.env`
-file read by `docker-compose.yml`, or via `docker run -e`):
+All settings live in one `Settings` class (`src/config.py`), shared by the
+Streamlit app, the API and the evaluation. Set them as environment variables, in a
+`.env` file (template: `.env.example`), or via `docker run -e`. Invalid values stop
+the app at startup with a validation error.
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `LLM_BASE_URL` | `http://host.docker.internal:1234/v1` | OpenAI-compatible LLM endpoint |
+| `CHUNK_SIZE` | `1024` | Characters per chunk (best setting in the [benchmark](#evaluation)) |
+| `CHUNK_OVERLAP` | `256` | Overlap between neighbouring chunks; must be smaller than `CHUNK_SIZE` |
+| `DATA_DIR` | `data` | Uploaded PDFs (`raw_papers/`) and the embedded vector store (`vector_store/`) |
+| `LLM_BASE_URL` | `http://127.0.0.1:1234/v1` (compose: `http://host.docker.internal:1234/v1`) | OpenAI-compatible LLM endpoint |
 | `LLM_API_KEY` | `lm-studio` | API key sent to the LLM server |
 | `LLM_MODEL_NAME` | `meta-llama-3-8b-instruct` | Model name passed in chat requests |
 | `EMBEDDING_MODEL` | `sentence-transformers/all-MiniLM-L6-v2` | Embedding model |
@@ -263,6 +269,7 @@ file read by `docker-compose.yml`, or via `docker run -e`):
 | `QDRANT_URL` | `http://qdrant:6333` (compose) | Qdrant server; unset = embedded Qdrant in `data/vector_store` |
 | `RETRIEVAL_MODE` | `hybrid` | `hybrid` (dense + BM25 + RRF) or `dense` |
 | `RERANKER_MODEL` | `cross-encoder/ms-marco-MiniLM-L-6-v2` | Cross-encoder for hybrid mode; `none` disables reranking |
+| `CANDIDATE_K` | `20` | Candidates each retriever contributes before fusion and reranking |
 
 ---
 
@@ -390,7 +397,7 @@ costs, so it wasn't run for the results above.
 
 - **Local‑first**: The system is designed to work with a locally hosted LLM, which improves data privacy but shifts responsibility for hardware/latency to the user.
 - **Hybrid + reranking by default**: chosen from the measured ablation, not by assumption (see [Evaluation](#evaluation)). The cost is roughly 200–400 ms per query for the reranker on CPU, plus loading a second model at startup. `RERANKER_MODEL=none` or `RETRIEVAL_MODE=dense` trade accuracy for speed.
-- **Chunk size not yet unified**: the app and API chunk at 800 characters, while the benchmark swept 256/512/1024. With hybrid + reranking, 512 and 1024 score within noise of each other.
+- **One chunk size everywhere**: the app and API chunk at 1024 characters with 256 overlap, the best setting in the benchmark. With hybrid + reranking, 512 scores within noise of it, while 1024 does better on acronym questions. The eval still sweeps 256/512/1024 with the same overlap ratio (chunk size / 4).
 - **In-memory BM25 index**: rebuilt from the vector store on startup and on every upload; fine for a few thousand chunks, but it should move out of application memory to scale.  
 - **Page‑level, not sentence‑level citations**: Metadata tracks pages and file names; within‑page highlighting is not yet implemented.  
 - **Table detection is heuristic**: PyMuPDF's table finder works well on simple bordered tables but can miss or fragment complex multi-row-group tables, and occasionally misfires on figures/charts. Detections with fewer than 2 rows or columns are filtered out, but this is not a full layout-analysis solution — verify table-derived answers (tagged `Table` in citations) against the source.
@@ -404,7 +411,6 @@ These constraints are documented deliberately to encourage **trustworthy use** a
 
 - Fine-tune the cross-encoder (or try a domain-adapted one) on Euro NCAP terminology, so it stops demoting chunks that define scenario codes.
 - Investigate the Lane Support Systems table that no retriever finds, and grow the testset with questions written by real users.
-- Use a single configured chunk size across the app, the API and the evaluation.  
 - Implement confidence scoring (e.g. based on similarity scores) and display it alongside answers.  
 - Run the RAGAS faithfulness/answer-relevancy sweep (`--with-generation`) now that retrieval-only evaluation is in place, once an OpenAI-compatible judge budget is available.  
 - Support multiple document collections (e.g. “papers”, “ESG reports”, “internal policies”) with simple filters in the UI.

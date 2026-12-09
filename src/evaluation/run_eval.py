@@ -37,15 +37,17 @@ if str(_PROJECT_ROOT) not in sys.path:
 from src.evaluation.retrieval_metrics import precision_at_k, recall_at_k, rr_at_k
 from src.ingestion.pdf_loader import load_pdfs_from_dir
 from src.preprocessing.chunker import RecursiveChunker
-from src.rag_pipeline.pipeline import DEFAULT_RERANKER, RAGPipeline, RAGConfig
+from src.config import DEFAULT_RERANKER, get_settings
+from src.rag_pipeline.pipeline import RAGPipeline
 from src.llm.prompts import SYSTEM_PROMPT, build_user_prompt
 
 CHUNK_SIZES = [256, 512, 1024]
 
-# Retriever setups compared by the sweep, as RAGConfig overrides.
+# Retriever setups compared by the sweep, as RAGConfig overrides. Each one is spelled
+# out fully so it doesn't inherit RETRIEVAL_MODE / RERANKER_MODEL from the app settings.
 RETRIEVER_CONFIGS = {
-    "dense": {"retrieval_mode": "dense"},
-    "hybrid": {"retrieval_mode": "hybrid"},
+    "dense": {"retrieval_mode": "dense", "reranker_model": None},
+    "hybrid": {"retrieval_mode": "hybrid", "reranker_model": None},
     "hybrid+rerank": {"retrieval_mode": "hybrid", "reranker_model": DEFAULT_RERANKER},
 }
 RETRIEVERS = list(RETRIEVER_CONFIGS)
@@ -71,13 +73,17 @@ class EvalPipeline:
             shutil.rmtree(persist_dir)
         persist_dir.mkdir(parents=True, exist_ok=True)
 
-        self.rag = RAGPipeline(RAGConfig(
-            embedding_model="sentence-transformers/all-MiniLM-L6-v2",
-            llm_model="llama-3-8b-local",
-            persist_dir=str(persist_dir),
+        # Models and LLM come from the app settings (src/config.py); chunking and the
+        # retriever setup are what the sweep varies. Always embedded Qdrant in a scratch
+        # dir, so a QDRANT_URL in .env can't send benchmark chunks to the app's server.
+        self.rag = RAGPipeline(get_settings().rag_config(
+            persist_dir=persist_dir,
+            vector_store="qdrant",
+            qdrant_url=None,
             **RETRIEVER_CONFIGS[retriever_type],
         ))
 
+        # Overlap = chunk_size // 4, the same ratio as the app default (1024 / 256).
         chunker = RecursiveChunker(chunk_size=chunk_size, chunk_overlap=chunk_size // 4)
         chunks = []
         for page in load_pages(papers_dir):

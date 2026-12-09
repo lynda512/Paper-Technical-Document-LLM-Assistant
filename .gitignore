@@ -64,6 +64,7 @@ results.csv
 # -------------------------
 .env
 .env.*
+!.env.example
 *.secret.*
 
 # Ignore specific large files

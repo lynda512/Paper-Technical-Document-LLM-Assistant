@@ -5,11 +5,10 @@ from typing import List, Optional
 import torch
 from transformers import AutoModelForSequenceClassification, AutoTokenizer
 
+from src.config import DEFAULT_RERANKER
 from src.retrieval.types import SearchResult
 
 logger = logging.getLogger(__name__)
-
-DEFAULT_RERANKER = "cross-encoder/ms-marco-MiniLM-L-6-v2"
 
 
 class CrossEncoderReranker:
