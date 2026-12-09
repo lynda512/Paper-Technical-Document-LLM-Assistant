@@ -1,8 +1,18 @@
 from typing import List, Dict
+import hashlib
 import logging
-import uuid
 
 logger = logging.getLogger(__name__)
+
+
+def make_chunk_id(doc_id: str, page: int, kind: str, index: int, text: str) -> str:
+    """
+    Deterministic chunk id: re-indexing the same document yields the same ids, so the
+    vector store's upsert overwrites chunks instead of piling up duplicates. The content
+    hash keeps ids distinct when the same document is chunked with different settings.
+    """
+    digest = hashlib.sha1(text.encode("utf-8")).hexdigest()[:8]
+    return f"{doc_id}_p{page}_{kind}{index}_{digest}"
 
 
 class RecursiveChunker:
@@ -38,14 +48,14 @@ class RecursiveChunker:
         chunks = []
         current_char = 0  # track position to estimate line
 
-        for chunk_content in split_texts:
+        for index, chunk_content in enumerate(split_texts):
             # rough line estimate: count newlines up to this chunk
             prefix = text[:current_char]
             approx_line = prefix.count("\n") + 1
 
             chunks.append(
                 {
-                    "chunk_id": f"{doc_id}_p{page_num}_{uuid.uuid4().hex[:8]}",
+                    "chunk_id": make_chunk_id(doc_id, page_num, "c", index, chunk_content),
                     "text": chunk_content,
                     # flat metadata so RAGPipeline.index_chunks can read it
                     "doc_id": doc_id,
@@ -72,10 +82,10 @@ class RecursiveChunker:
         page_num = page_data.get("page", 0)
         doc_id = page_data.get("doc_id", file_name)
 
-        for table_markdown in page_data.get("tables", []):
+        for index, table_markdown in enumerate(page_data.get("tables", [])):
             chunks.append(
                 {
-                    "chunk_id": f"{doc_id}_p{page_num}_table_{uuid.uuid4().hex[:8]}",
+                    "chunk_id": make_chunk_id(doc_id, page_num, "t", index, table_markdown),
                     "text": table_markdown,
                     "doc_id": doc_id,
                     "file_name": file_name,

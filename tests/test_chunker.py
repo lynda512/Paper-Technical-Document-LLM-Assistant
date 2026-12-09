@@ -71,3 +71,31 @@ def test_chunk_page_with_no_tables_returns_only_text_chunks():
 
     assert len(chunks) == 1
     assert chunks[0]["content_type"] == "text"
+
+
+PAGE = {
+    "text": "Narrative text. " * 20,
+    "tables": ["| A | B |\n|---|---|\n| 1 | 2 |", "| C |\n|---|\n| 3 |"],
+    "source": "paper.pdf",
+    "page": 2,
+}
+
+
+def test_chunk_ids_are_stable_across_runs():
+    # Re-indexing the same document must overwrite its chunks (upsert by id), not add copies.
+    chunker = RecursiveChunker(chunk_size=100, chunk_overlap=20)
+    first = [c["chunk_id"] for c in chunker.chunk_page(PAGE)]
+    second = [c["chunk_id"] for c in chunker.chunk_page(PAGE)]
+    assert first == second
+
+
+def test_chunk_ids_are_unique_within_a_document():
+    ids = [c["chunk_id"] for c in RecursiveChunker(chunk_size=100, chunk_overlap=20).chunk_page(PAGE)]
+    assert len(ids) == len(set(ids))
+    assert all(i.startswith("paper.pdf_p2_") for i in ids)
+
+
+def test_chunk_ids_differ_between_chunk_settings():
+    small = {c["chunk_id"] for c in RecursiveChunker(chunk_size=100, chunk_overlap=20).chunk_text(PAGE["text"], PAGE)}
+    large = {c["chunk_id"] for c in RecursiveChunker(chunk_size=200, chunk_overlap=50).chunk_text(PAGE["text"], PAGE)}
+    assert small.isdisjoint(large)

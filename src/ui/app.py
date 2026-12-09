@@ -1,5 +1,7 @@
-import streamlit as st
+import hashlib
 import time
+
+import streamlit as st
 
 # Professionalized modules for document ingestion and processing
 from src.asr.transcriber import AudioDecodeError
@@ -41,36 +43,49 @@ with st.sidebar:
         # Drop the indexed chunks through the client: deleting the folder under an
         # open client leaves it pointing at a vanished store (and fails on Windows).
         pipeline.retriever.clear()
+        st.session_state["indexed_files"] = {}
+        # A new widget key empties the uploader; otherwise the file still sitting in it
+        # would be re-indexed straight away on the rerun below.
+        st.session_state["uploader_generation"] = st.session_state.get("uploader_generation", 0) + 1
         st.warning("Database cleared. Please re-upload your document.")
         time.sleep(1)
         st.rerun()
 
 # --- 3. Main Interface & Ingestion ---
 st.title("📄 Paper Technical Document Assistant")
-st.markdown("Extract verifiable insights from research documents with page-level citations.")
+st.markdown("Ask questions about technical documents and get answers with page-level citations.")
 
-uploaded_file = st.file_uploader("Upload a PDF paper", type=["pdf"])
+uploaded_file = st.file_uploader(
+    "Upload a PDF", type=["pdf"], key=f"uploader_{st.session_state.get('uploader_generation', 0)}"
+)
 
 if uploaded_file is not None:
-    dest = RAW_DIR / uploaded_file.name
-    dest.write_bytes(uploaded_file.getbuffer())
-    
-    with st.spinner("Processing document structure..."):
-        # Load text page-by-page to preserve citation metadata
-        pages = load_pdf_pages(dest) 
-        
-        all_chunks = []
-        # Corrected Indentation: Iterating through pages to create granular chunks
-        for page_data in pages:
-            # Passes page-specific metadata (source/page) into the chunker;
-            # chunk_page keeps any detected tables whole instead of splitting them.
-            chunks = chunker.chunk_page(page_data)
-            all_chunks.extend(chunks)
-            
-        # Index all newly created chunks into the vector store
-        pipeline.index_chunks(all_chunks)
-        
-    st.success(f"Successfully indexed {len(all_chunks)} granular chunks from {uploaded_file.name}")
+    # Streamlit reruns this whole script on every interaction, and the uploaded file
+    # stays in the widget. Index each file's content once per session, keyed by hash,
+    # instead of re-embedding the PDF on every question.
+    content = uploaded_file.getvalue()
+    file_hash = hashlib.sha256(content).hexdigest()
+    indexed_files = st.session_state.setdefault("indexed_files", {})
+
+    if file_hash not in indexed_files:
+        dest = RAW_DIR / uploaded_file.name
+        dest.write_bytes(content)
+
+        with st.spinner("Processing document structure..."):
+            # Load text page-by-page to preserve citation metadata
+            pages = load_pdf_pages(dest)
+
+            all_chunks = []
+            for page_data in pages:
+                # Passes page-specific metadata (source/page) into the chunker;
+                # chunk_page keeps any detected tables whole instead of splitting them.
+                all_chunks.extend(chunker.chunk_page(page_data))
+
+            # Index all newly created chunks into the vector store
+            pipeline.index_chunks(all_chunks)
+        indexed_files[file_hash] = len(all_chunks)
+
+    st.success(f"Indexed {indexed_files[file_hash]} chunks from {uploaded_file.name}")
 
 # --- 4. Retrieval & Analysis ---
 @st.cache_resource
