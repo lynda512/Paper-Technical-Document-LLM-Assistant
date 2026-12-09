@@ -54,6 +54,10 @@ RETRIEVER_CONFIGS = {
 }
 RETRIEVERS = list(RETRIEVER_CONFIGS)
 
+# Stop a generation run after this many LLM failures in a row: a stuck server (e.g. LM
+# Studio's broken KV-cache state, issue #22) would otherwise fail every remaining question.
+MAX_CONSECUTIVE_LLM_ERRORS = 3
+
 
 @functools.lru_cache(maxsize=None)
 def load_pages(papers_dir: Path):
@@ -196,6 +200,7 @@ def run_config(testset, chunk_size, retriever_type, k, with_generation, evaluato
     """Returns (summary row, per-question records) for one chunk size x retriever setup."""
     pipe = build_pipeline(chunk_size, retriever_type, papers_dir, store_dir)
     scored = []
+    consecutive_errors = 0
     p, r, rr, ndcg = [], [], [], []
     records = []
     questions, answers, contexts = [], [], []
@@ -231,6 +236,13 @@ def run_config(testset, chunk_size, retriever_type, k, with_generation, evaluato
             response = pipe.answer(ex["question"], chunks)
             scored.append(score_answer(response, gt, chunks))
             records[-1].update(scored[-1])
+            consecutive_errors = consecutive_errors + 1 if scored[-1]["llm_error"] else 0
+            if consecutive_errors >= MAX_CONSECUTIVE_LLM_ERRORS:
+                pipe.rag.retriever.close()
+                raise RuntimeError(
+                    f"Stopping: the LLM failed {consecutive_errors} questions in a row "
+                    f"(last at {ex.get('id', ex['question'])!r}). {response.get('answer', '')}"
+                )
             questions.append(ex["question"])
             answers.append(response.get("answer", ""))
             contexts.append([c["text"] for c in chunks])

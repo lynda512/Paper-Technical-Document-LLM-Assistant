@@ -49,6 +49,18 @@ def test_ask_returns_pipeline_result(client, monkeypatch):
     fake_pipeline.answer.assert_called_once_with("What is the answer?")
 
 
+@pytest.mark.parametrize("status", ["error", "model_error"])
+def test_ask_returns_503_when_the_llm_fails(client, monkeypatch, status):
+    fake_pipeline = MagicMock()
+    fake_pipeline.answer.return_value = {"answer": "❌ Reload the model", "status": status}
+    monkeypatch.setattr(api_main, "get_pipeline", lambda: fake_pipeline)
+
+    resp = client.post("/ask", json={"question": "What is the answer?"})
+
+    assert resp.status_code == 503
+    assert resp.json()["detail"] == {"status": status, "message": "❌ Reload the model"}
+
+
 def _fake_answer_pipeline():
     fake = MagicMock()
     fake.answer.return_value = {

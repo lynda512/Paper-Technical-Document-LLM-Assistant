@@ -107,6 +107,10 @@ def ask_audio(file: UploadFile = File(...)):
 
 def _answer(question: str) -> dict:
     result = get_pipeline().answer(question)
+    if result.get("status") in ("error", "model_error"):
+        # The LLM is unreachable or stuck (e.g. LM Studio needs the model reloaded): a 503
+        # with the client's explanation, rather than a 200 whose "answer" is an error text.
+        raise HTTPException(status_code=503, detail={"status": result["status"], "message": result.get("answer", "")})
     return {
         "answer": result.get("answer", ""),
         "status": result.get("status", "unknown"),

@@ -115,7 +115,10 @@ if st.button("Generate Insight") and question:
         
     st.subheader("Analysis")
     # Displays the generated synthesis from Llama 3
-    st.write(result.get("answer", "No answer generated."))
+    if result.get("status", "success") == "success":
+        st.write(result.get("answer", "No answer generated."))
+    else:  # LLM unreachable or stuck (e.g. LM Studio needs a model reload): say so plainly
+        st.error(result.get("answer", "The LLM request failed."))
     
     # --- 5. Source Transparency Section ---
     with st.expander("View Source Citations"):

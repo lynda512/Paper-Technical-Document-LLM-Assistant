@@ -91,3 +91,23 @@ def test_run_config_reports_ndcg_and_citation_accuracy(monkeypatch):
     assert row["citation_accuracy"] == 1.0
     assert row["cited_share"] == 1.0
     assert records[0]["n_citations"] == 1
+
+
+class _BrokenLLMPipe(_FakePipe):
+    def __init__(self):
+        self.calls = 0
+
+    def answer(self, question, chunks):
+        self.calls += 1
+        return {"status": "model_error", "answer": "Reload the model."}
+
+
+def test_run_config_stops_after_consecutive_llm_errors(monkeypatch):
+    pipe = _BrokenLLMPipe()
+    monkeypatch.setattr(run_eval, "build_pipeline", lambda *a: pipe)
+    testset = [{"id": f"ncap-{i:03d}", "question": "q?", "sources": [{"doc": "a.pdf", "pages": [5]}]}
+               for i in range(1, 11)]
+
+    with pytest.raises(RuntimeError, match="failed 3 questions in a row.*Reload the model"):
+        run_eval.run_config(testset, 256, "dense", 3, False, None, None, None, with_citations=True)
+    assert pipe.calls == run_eval.MAX_CONSECUTIVE_LLM_ERRORS

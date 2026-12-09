@@ -30,6 +30,7 @@ class RAGConfig:
     # OpenAI-compatible LLM endpoint; None falls back to LLM_BASE_URL / LLM_API_KEY.
     llm_base_url: Optional[str] = None
     llm_api_key: Optional[str] = None
+    llm_auto_reload: bool = False  # reload a broken LM Studio model with `lms` and retry once
 
 
 def make_retriever(cfg: RAGConfig):
@@ -63,7 +64,8 @@ class RAGPipeline:
         self.embedder = Embedder(cfg.embedding_model)
         self.cfg = cfg
         self.retriever = make_retriever(cfg)
-        self.llm = LLMClient(cfg.llm_model, base_url=cfg.llm_base_url, api_key=cfg.llm_api_key)
+        self.llm = LLMClient(cfg.llm_model, base_url=cfg.llm_base_url, api_key=cfg.llm_api_key,
+                             auto_reload=cfg.llm_auto_reload)
         self.top_k = cfg.top_k
         self.temperature = cfg.llm_temperature
 

@@ -172,6 +172,8 @@ Requirements include:
 
 Run Llama 3 (or another instruct model) in a tool like **LM Studio** with its
 OpenAI-compatible server enabled (by default `http://127.0.0.1:1234/v1`).
+If answers stop with "the model fails every request", see
+[Troubleshooting](#troubleshooting-lm-studio-model-stuck-after-an-error).
 
 All settings have working defaults. To change any of them, copy `.env.example` to
 `.env` and edit it, or set the variables in your shell. See
@@ -269,6 +271,11 @@ curl -X DELETE http://localhost:8000/clear
 
 Interactive API docs are available at `http://localhost:8000/docs`.
 
+If the LLM cannot answer, `/ask` and `/ask-audio` return **503** with
+`{"detail": {"status": "error" | "model_error", "message": "..."}}` instead of an
+answer. `model_error` means the server is up but the model needs reloading (see
+[Troubleshooting](#troubleshooting-lm-studio-model-stuck-after-an-error)).
+
 ### Configuration
 
 All settings live in one `Settings` class (`src/config.py`), shared by the
@@ -286,6 +293,7 @@ the app at startup with a validation error.
 | `LLM_BASE_URL` | `http://127.0.0.1:1234/v1` (compose: `http://host.docker.internal:1234/v1`) | OpenAI-compatible LLM endpoint |
 | `LLM_API_KEY` | `lm-studio` | API key sent to the LLM server |
 | `LLM_MODEL_NAME` | `meta-llama-3-8b-instruct` | Model name passed in chat requests |
+| `LLM_AUTO_RELOAD` | `false` | Reload a model stuck in LM Studio's broken state with `lms` and retry once (LM Studio on this machine only) |
 | `EMBEDDING_MODEL` | `sentence-transformers/all-MiniLM-L6-v2` | Embedding model |
 | `TOP_K` | `4` | Number of chunks retrieved per question |
 | `VECTOR_STORE` | `qdrant` | `qdrant` or `chroma` |
@@ -296,6 +304,31 @@ the app at startup with a validation error.
 | `ASR_MODEL` | `openai/whisper-base` | Whisper checkpoint for spoken questions |
 | `ASR_LANGUAGE` | `en` | Spoken language; `none` lets Whisper detect it |
 | `ASR_MAX_SECONDS` | `60` | Longest accepted recording |
+
+### Troubleshooting: LM Studio model stuck after an error
+
+Llama 3 8B in LM Studio sometimes ends up in a broken state: a corrupted KV cache
+(`inconsistent sequence positions` in the server log) or a lost GPU device
+(`vk::Queue::submit: ErrorDeviceLost`). The server keeps running and lists the model as
+loaded, but every chat request returns HTTP 400 until the model is reloaded.
+
+- **Detection.** On a 400, the client sends a one-token "ping". If even that is rejected,
+  the model is broken, not the request. The UI then shows an error box asking you to
+  reload the model, and the API returns 503 with `"status": "model_error"`. A 400 that
+  the ping passes, such as a prompt over the context length, is reported as an ordinary
+  request error.
+- **Fix by hand.** Unload and load the model in LM Studio, or run:
+
+  ```
+  lms unload meta-llama-3-8b-instruct
+  lms load meta-llama-3-8b-instruct
+  ```
+- **Automatic recovery.** With `LLM_AUTO_RELOAD=true`, the client runs those two commands
+  itself and retries the question once. In testing, recovery took about a minute.
+  It needs LM Studio's `lms` CLI (on `PATH` or in `~/.lmstudio/bin`) and an
+  `LLM_BASE_URL` on `localhost`. Inside Docker, the CLI isn't available, so reload by hand.
+- **Long eval runs** (`--with-citations`, `--with-generation`) stop after 3 consecutive LLM
+  failures, rather than failing every remaining question.
 
 ---
 
