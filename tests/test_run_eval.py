@@ -25,3 +25,69 @@ def test_summarize_by_means_per_group_and_overall():
     assert out.loc[("hybrid", "all"), "recall@5"] == pytest.approx(2 / 3)
     assert out.loc[("dense", "all"), "n_questions"] == 3
     assert out.loc[("dense", "lookup"), "n_questions"] == 2
+
+
+# --- citation scoring and the run_config wiring ---------------------------------------
+import numpy as np  # noqa: E402
+
+from src.evaluation import run_eval  # noqa: E402
+from src.evaluation.run_eval import score_answer, summarize_citations  # noqa: E402
+
+CHUNKS = [{"doc": "a.pdf", "pages": [5], "text": "t"}, {"doc": "a.pdf", "pages": [6], "text": "t"}]
+
+
+def test_score_answer_separates_wrong_page_from_made_up_page():
+    resp = {"status": "success",
+            "answer": "X [Source: a.pdf, Page: 5]. Y [Source: a.pdf, Page: 6]. Z [Source: b.pdf, Page: 9]."}
+    s = score_answer(resp, {"a.pdf:5"}, CHUNKS)
+
+    assert s["n_citations"] == 3
+    assert s["citation_accuracy"] == pytest.approx(1 / 3)
+    assert s["citations_in_context"] == pytest.approx(2 / 3)  # b.pdf p9 was never retrieved
+    assert s["llm_error"] is False
+
+
+def test_score_answer_flags_llm_errors_instead_of_scoring_them():
+    s = score_answer({"status": "error", "answer": "Connection Error"}, {"a.pdf:5"}, CHUNKS)
+    assert s["llm_error"] is True
+    assert np.isnan(s["citation_accuracy"])
+
+
+def test_summarize_citations_averages_over_citing_answers_only():
+    scored = [
+        score_answer({"status": "success", "answer": "[Source: a.pdf, Page: 5]"}, {"a.pdf:5"}, CHUNKS),
+        score_answer({"status": "success", "answer": "no citation"}, {"a.pdf:5"}, CHUNKS),
+        score_answer({"status": "error", "answer": "x"}, {"a.pdf:5"}, CHUNKS),
+    ]
+    out = summarize_citations(scored)
+
+    assert out["citation_accuracy"] == 1.0
+    assert out["cited_share"] == 0.5
+    assert out["llm_errors"] == 1
+
+
+class _FakePipe:
+    class rag:  # noqa: N801 - mimics pipe.rag.retriever.close()
+        class retriever:  # noqa: N801
+            @staticmethod
+            def close():
+                pass
+
+    def retrieve(self, question, k):
+        return [{"doc": "a.pdf", "pages": [p], "text": "t", "meta": {}} for p in (9, 5, 6)][:k]
+
+    def answer(self, question, chunks):
+        return {"status": "success", "answer": "It is 40% [Source: a.pdf, Page: 5]."}
+
+
+def test_run_config_reports_ndcg_and_citation_accuracy(monkeypatch):
+    monkeypatch.setattr(run_eval, "build_pipeline", lambda *a: _FakePipe())
+    testset = [{"id": "ncap-001", "question": "q?", "question_type": "lookup", "modality": "text",
+                "sources": [{"doc": "a.pdf", "pages": [5]}]}]
+
+    row, records = run_eval.run_config(testset, 256, "dense", 3, False, None, None, None, with_citations=True)
+
+    assert row["ndcg@3"] == pytest.approx(1 / np.log2(3))  # the answer page is at rank 2
+    assert row["citation_accuracy"] == 1.0
+    assert row["cited_share"] == 1.0
+    assert records[0]["n_citations"] == 1

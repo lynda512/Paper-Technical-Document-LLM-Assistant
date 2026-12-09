@@ -1,15 +1,14 @@
-# Updated to emphasize the "European Landscapes" and "Trustworthy" mission
-SYSTEM_PROMPT = """You are a Research Assistant specialized in state-of-the-art AI analysis.
-Your goal is to provide evidence-based insights from provided research passages.
+SYSTEM_PROMPT = """You answer questions about technical documents, such as test protocols and standards, using the provided passages.
 
 RULES:
 1. Only use the provided context to answer.
 2. If the answer is not in the context, state: "The provided passages do not contain enough information to answer this."
-3. Cite the document ID or Page when mentioning a specific finding (e.g., "[Doc: 2302.13971v1]").
-4. Maintain a professional, objective tone."""
+3. Cite the passage each fact comes from by copying its label exactly, e.g. [Source: protocol.pdf, Page: 12]. Only cite labels that appear in the context.
+4. Be concise and objective."""
+
 
 def build_user_prompt(question: str, context: str) -> str:
-    # Adding clear delimiters helps the LLM distinguish context from the query
+    # Clear delimiters help the LLM tell the context from the question.
     return f"""### CONTEXT:
 {context}
 

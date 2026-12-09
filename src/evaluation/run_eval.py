@@ -3,6 +3,7 @@ run_eval.py - sweep chunk size x retriever, save one results table.
 
 Usage:
     python -m src.evaluation.run_eval --testset testset.json --k 5
+    python -m src.evaluation.run_eval --testset testset.json --k 5 --with-citations    # answers with the local LLM, scores cited pages
     python -m src.evaluation.run_eval --testset testset.json --k 5 --with-generation   # adds Ragas (costs API calls)
 
 testset.json format (one entry per question):
@@ -34,7 +35,8 @@ _PROJECT_ROOT = Path(__file__).resolve().parents[2]
 if str(_PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(_PROJECT_ROOT))
 
-from src.evaluation.retrieval_metrics import hit_at_k, precision_at_k, recall_at_k, rr_at_k
+from src.evaluation.citations import citation_accuracy, parse_citations
+from src.evaluation.retrieval_metrics import hit_at_k, ndcg_at_k, precision_at_k, recall_at_k, rr_at_k
 from src.ingestion.pdf_loader import load_pdfs_from_dir
 from src.preprocessing.chunker import RecursiveChunker
 from src.config import DEFAULT_RERANKER, get_settings
@@ -98,19 +100,17 @@ class EvalPipeline:
         docs = result["documents"][0]
         metas = result["metadatas"][0]
         return [
-            {"text": doc, "doc": meta.get("source"), "pages": [meta.get("page")]}
+            {"text": doc, "doc": meta.get("source"), "pages": [meta.get("page")], "meta": meta}
             for doc, meta in zip(docs, metas)
         ]
 
-    def answer(self, question: str, chunks) -> str:
-        context = "\n\n---\n\n".join(
-            f"[Source: {c['doc']}, Page: {c['pages'][0]}]\n{c['text']}" for c in chunks
-        )
-        response = self.rag.llm.chat(
+    def answer(self, question: str, chunks) -> dict:
+        """{"answer", "status"} from the LLM, given the same context labels the app uses."""
+        context = RAGPipeline._format_context([c["text"] for c in chunks], [c["meta"] for c in chunks])
+        return self.rag.llm.chat(
             system=SYSTEM_PROMPT,
             messages=[{"role": "user", "content": build_user_prompt(question, context)}],
         )
-        return response.get("answer", "")
 
 
 def build_pipeline(chunk_size: int, retriever_type: str, papers_dir: Path, store_dir: Path) -> EvalPipeline:
@@ -147,7 +147,8 @@ def summarize_by(per_question: pd.DataFrame, column: str, k: int) -> pd.DataFram
     Shows whether a setup's gain holds across question types or answer modalities
     (e.g. paraphrases, where keyword search has less to match) or comes from one alone.
     """
-    metrics = [f"precision@{k}", f"recall@{k}", f"mrr@{k}"]
+    metrics = [m for m in (f"precision@{k}", f"recall@{k}", f"mrr@{k}", f"ndcg@{k}", "citation_accuracy")
+               if m in per_question.columns]
     keys = ["chunk_size", "retriever"]
     groups = [per_question.groupby(keys + [column], sort=False), per_question.groupby(keys, sort=False)]
     by_value, overall = (g[metrics].mean().assign(n_questions=g.size()) for g in groups)
@@ -156,10 +157,46 @@ def summarize_by(per_question: pd.DataFrame, column: str, k: int) -> pd.DataFram
     return out.assign(breakdown=column)
 
 
-def run_config(testset, chunk_size, retriever_type, k, with_generation, evaluator, papers_dir, store_dir):
+def score_answer(response: dict, gt, chunks) -> dict:
+    """
+    Citation fields for one generated answer. citation_accuracy is the share of cited pages
+    that are labelled answer pages (NaN if the answer cites nothing); citations_in_context is
+    the share that point at a retrieved passage at all (the rest were made up by the model).
+    An LLM failure is flagged, not scored, so a crashed server can't pass for "cites nothing".
+    """
+    if response.get("status") != "success":
+        return {"answer": response.get("answer", ""), "llm_error": True, "n_citations": np.nan,
+                "citation_accuracy": np.nan, "citations_in_context": np.nan}
+    cited = parse_citations(response["answer"])
+    in_context = {f"{c['doc']}:{c['pages'][0]}" for c in chunks}
+    acc = citation_accuracy(cited, gt)
+    return {
+        "answer": response["answer"],
+        "llm_error": False,
+        "n_citations": len(cited),
+        "citation_accuracy": np.nan if acc is None else acc,
+        "citations_in_context": len(cited & in_context) / len(cited) if cited else np.nan,
+    }
+
+
+def summarize_citations(scored) -> dict:
+    """Summary-row citation metrics over a config's score_answer() results."""
+    ok = [s for s in scored if not s["llm_error"]]
+    citing = [s for s in ok if s["n_citations"] > 0]
+    return {
+        "citation_accuracy": np.mean([s["citation_accuracy"] for s in citing]) if citing else np.nan,
+        "cited_share": len(citing) / len(ok) if ok else np.nan,
+        "citations_in_context": np.mean([s["citations_in_context"] for s in citing]) if citing else np.nan,
+        "llm_errors": len(scored) - len(ok),
+    }
+
+
+def run_config(testset, chunk_size, retriever_type, k, with_generation, evaluator, papers_dir, store_dir,
+               with_citations=False):
     """Returns (summary row, per-question records) for one chunk size x retriever setup."""
     pipe = build_pipeline(chunk_size, retriever_type, papers_dir, store_dir)
-    p, r, rr = [], [], []
+    scored = []
+    p, r, rr, ndcg = [], [], [], []
     records = []
     questions, answers, contexts = [], [], []
 
@@ -175,6 +212,7 @@ def run_config(testset, chunk_size, retriever_type, k, with_generation, evaluato
         # or alternatives that each answer the question (any one found is a full hit).
         r.append(recall_at_k(gt, predicted, k) if multi else hit_at_k(gt, predicted, k))
         rr.append(rr_at_k(gt, predicted, k))
+        ndcg.append(ndcg_at_k(gt, predicted, k, n_required=None if multi else 1))
         records.append({
             "chunk_size": chunk_size,
             "retriever": retriever_type,
@@ -186,11 +224,15 @@ def run_config(testset, chunk_size, retriever_type, k, with_generation, evaluato
             f"precision@{k}": p[-1],
             f"recall@{k}": r[-1],
             f"mrr@{k}": rr[-1],
+            f"ndcg@{k}": ndcg[-1],
         })
 
-        if with_generation:
+        if with_generation or with_citations:
+            response = pipe.answer(ex["question"], chunks)
+            scored.append(score_answer(response, gt, chunks))
+            records[-1].update(scored[-1])
             questions.append(ex["question"])
-            answers.append(pipe.answer(ex["question"], chunks))
+            answers.append(response.get("answer", ""))
             contexts.append([c["text"] for c in chunks])
 
     row = {
@@ -199,8 +241,11 @@ def run_config(testset, chunk_size, retriever_type, k, with_generation, evaluato
         f"precision@{k}": np.mean(p),
         f"recall@{k}": np.mean(r),
         f"mrr@{k}": np.mean(rr),
+        f"ndcg@{k}": np.mean(ndcg),
         "n_questions": len(p),
     }
+    if scored:
+        row.update(summarize_citations(scored))
     if with_generation:
         df = evaluator.compute_generation_metrics(questions, answers, contexts)["detailed_report"]
         row["faithfulness"] = df["faithfulness"].mean()
@@ -213,7 +258,12 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--testset", required=True)
     ap.add_argument("--k", type=int, default=5)
-    ap.add_argument("--with-generation", action="store_true")
+    ap.add_argument("--with-generation", action="store_true",
+                    help="Generate answers and score them with Ragas (needs OPENAI_API_KEY); implies citations")
+    ap.add_argument("--with-citations", action="store_true",
+                    help="Generate answers with the configured LLM and score the pages they cite")
+    ap.add_argument("--chunk-sizes", nargs="+", type=int, default=CHUNK_SIZES,
+                    help="Chunk sizes to sweep (default: %(default)s)")
     ap.add_argument("--out", default="results.csv")
     ap.add_argument("--papers-dir", default="data/raw_papers", help="PDFs referenced by testset.json")
     ap.add_argument("--store-dir", default="data/eval_store", help="Scratch dir for per-config vector stores")
@@ -232,10 +282,11 @@ def main():
     store_dir = Path(args.store_dir)
 
     rows, records = [], []
-    for cs in CHUNK_SIZES:
+    for cs in args.chunk_sizes:
         for rt in args.retrievers:
             print(f"Running chunk_size={cs}, retriever={rt} ...")
-            row, recs = run_config(testset, cs, rt, args.k, args.with_generation, evaluator, papers_dir, store_dir)
+            row, recs = run_config(testset, cs, rt, args.k, args.with_generation, evaluator, papers_dir,
+                                   store_dir, with_citations=args.with_citations)
             rows.append(row)
             records.extend(recs)
 
@@ -257,7 +308,9 @@ def main():
         breakdown.to_csv(breakdown_path, index=False)
         saved.append(breakdown_path)
         for name, part in breakdown.groupby("breakdown", sort=False):
-            for metric in (f"recall@{args.k}", f"mrr@{args.k}"):
+            for metric in (f"recall@{args.k}", f"mrr@{args.k}", f"ndcg@{args.k}", "citation_accuracy"):
+                if metric not in part.columns:
+                    continue
                 print(f"\n{metric} by {name}:")
                 print(part.pivot_table(index=["group", "chunk_size"], columns="retriever",
                                        values=metric, sort=False).to_string())

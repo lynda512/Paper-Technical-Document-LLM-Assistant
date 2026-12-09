@@ -58,6 +58,26 @@ def rr_at_k(actual, predicted, k):
             
     return 0.0
 
+def ndcg_at_k(actual, predicted, k, n_required=None):
+    """
+    Binary-relevance NDCG@K for a single query: rewards relevant items more the higher
+    they rank (gain 1 / log2(rank + 1)), normalized by the best possible ranking.
+    n_required: how many relevant items an ideal top K holds. Defaults to all of them;
+    pass 1 when the relevant items are alternatives, so the first hit alone scores 1.0
+    at rank 1. Each relevant item counts once, however many chunks of it are retrieved.
+    """
+    if not actual:
+        return 0.0
+    actual = set(actual)
+    n_ideal = min(len(actual) if n_required is None else n_required, k)
+    found, dcg = set(), 0.0
+    for rank, item in enumerate(predicted[:k], start=1):
+        if item in actual and item not in found and len(found) < n_ideal:
+            found.add(item)
+            dcg += 1.0 / np.log2(rank + 1)
+    idcg = sum(1.0 / np.log2(rank + 1) for rank in range(1, n_ideal + 1))
+    return dcg / idcg
+
 def evaluate_metrics(actual_batch, predicted_batch, k):
     """
     Evaluates Mean Precision@K, Mean Recall@K, and MRR@K across a batch.

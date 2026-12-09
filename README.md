@@ -362,7 +362,9 @@ python scripts/check_testset.py   # 83 questions across 7 documents ... OK
 setup and measures whether a labelled page shows up in the top-k results
 (precision/recall/MRR@k, `src/evaluation/retrieval_metrics.py`). Recall@k is a hit rate
 for single-section questions (any labelled page counts) and the share of required pages
-for multi-section questions:
+for multi-section questions. NDCG@k also rewards rank: a single-section question scores 1.0
+when a labelled page is ranked first, and a multi-section question when all of its
+required pages fill the top ranks:
 
 ```
 python -m src.evaluation.run_eval --testset data/testset_euroncap.json --k 5
@@ -381,17 +383,17 @@ setups are:
 
 83 questions, PDFs cleaned of boilerplate (the default):
 
-| chunk_size | retriever | precision@5 | recall@5 | mrr@5 |
-|---|---|---|---|---|
-| 256  | dense         | 0.183 | 0.795 | 0.680 |
-| 256  | hybrid        | 0.195 | 0.861 | 0.727 |
-| 256  | hybrid+rerank | 0.217 | **0.940** | 0.824 |
-| 512  | dense         | 0.169 | 0.747 | 0.645 |
-| 512  | hybrid        | 0.202 | 0.880 | 0.711 |
-| 512  | hybrid+rerank | 0.207 | 0.916 | 0.828 |
-| 1024 | dense         | 0.176 | 0.777 | 0.645 |
-| 1024 | hybrid        | 0.202 | 0.892 | 0.742 |
-| **1024** | **hybrid+rerank** | **0.210** | **0.916** | **0.843** |
+| chunk_size | retriever | precision@5 | recall@5 | mrr@5 | ndcg@5 |
+|---|---|---|---|---|---|
+| 256  | dense         | 0.183 | 0.795 | 0.680 | 0.701 |
+| 256  | hybrid        | 0.195 | 0.861 | 0.727 | 0.748 |
+| 256  | hybrid+rerank | 0.217 | **0.940** | 0.824 | 0.841 |
+| 512  | dense         | 0.169 | 0.747 | 0.645 | 0.665 |
+| 512  | hybrid        | 0.202 | 0.880 | 0.711 | 0.747 |
+| 512  | hybrid+rerank | 0.207 | 0.916 | 0.828 | 0.839 |
+| 1024 | dense         | 0.176 | 0.777 | 0.645 | 0.670 |
+| 1024 | hybrid        | 0.202 | 0.892 | 0.742 | 0.762 |
+| **1024** | **hybrid+rerank** | **0.210** | **0.916** | **0.843** | **0.848** |
 
 **Findings**
 
@@ -406,6 +408,10 @@ setups are:
   (0.940) and 1024 has the best MRR (0.843). The recall gap is 2 questions, which
   is within noise (see caveats). 1024 stays the default: it ranks the answer
   highest, and the earlier 47-question run also favoured it.
+- **NDCG@5 confirms the ranking.** It tracks MRR closely, since most questions need one
+  page. Where it adds information is on multi-section questions: hybrid + reranking reaches
+  0.54–0.65 there, against 0.32–0.39 for dense search, but still far below its 0.86–0.88
+  on single-section questions.
 - **Precision@5 is capped near 0.2**, because most questions have a single
   correct page among five results. It is not a useful signal here.
 
