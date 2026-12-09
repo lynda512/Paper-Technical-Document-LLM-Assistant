@@ -2,6 +2,7 @@ import streamlit as st
 import time
 
 # Professionalized modules for document ingestion and processing
+from src.asr.transcriber import AudioDecodeError
 from src.config import get_settings
 from src.ingestion.pdf_loader import load_pdf_pages
 from src.preprocessing.chunker import RecursiveChunker
@@ -72,7 +73,25 @@ if uploaded_file is not None:
     st.success(f"Successfully indexed {len(all_chunks)} granular chunks from {uploaded_file.name}")
 
 # --- 4. Retrieval & Analysis ---
-question = st.text_input("Enter your research question:")
+@st.cache_resource
+def get_transcriber():
+    """Whisper loads on the first recording, so text-only sessions never pay for it."""
+    return settings.transcriber()
+
+# Voice input: the transcript is written into the question box (not sent straight to
+# the LLM), so a misheard term like a scenario code can be corrected before asking.
+recording = st.audio_input("Ask by voice (optional)")
+if recording is not None:
+    audio_bytes = recording.getvalue()
+    if st.session_state.get("last_recording") != hash(audio_bytes):
+        st.session_state["last_recording"] = hash(audio_bytes)
+        try:
+            with st.spinner("Transcribing..."):
+                st.session_state["question"] = get_transcriber().transcribe(audio_bytes)
+        except AudioDecodeError as exc:
+            st.error(f"Could not read the recording: {exc}")
+
+question = st.text_input("Enter your question (or check the transcript):", key="question")
 
 if st.button("Generate Insight") and question:
     with st.spinner("Analyzing knowledge base..."):

@@ -57,6 +57,12 @@ See [Getting Started](#getting-started) below for `PYTHONPATH` setup and LLM ser
   - A Hugging Face cross-encoder (`cross-encoder/ms-marco-MiniLM-L-6-v2`, PyTorch) re-scores the fused top-20 candidates before the top-k go to the LLM.
   - On the Euro NCAP benchmark this lifts recall@5 from 0.75–0.86 (dense only) to 0.93–0.95. Both stages can be switched off (`RETRIEVAL_MODE=dense`, `RERANKER_MODEL=none`).
 
+-  **Voice questions (speech-to-text)**  
+  - Questions can be spoken instead of typed: a microphone input in the Streamlit UI, or `POST /ask-audio` with a WAV file.
+  - Transcribed locally with OpenAI's Whisper (`openai/whisper-base` by default) through the Hugging Face `transformers` ASR pipeline. Audio never leaves the machine.
+  - In the UI, the transcript fills the question box rather than going straight to the LLM, so a misheard scenario code can be corrected first.
+  - WAV is decoded with the standard library and resampled with scipy, so no ffmpeg install is needed.
+
 -  **Local LLM question answering**  
   - `LLMClient` talks to a locally hosted instruction model (e.g. Llama 3 8B in LM Studio) via HTTP.
   - Prompts built from a system instruction (`SYSTEM_PROMPT`) plus a formatted context containing page‑level citations.
@@ -116,6 +122,10 @@ flowchart TD
 
 - `src/config.py`  
   - `Settings` (`pydantic-settings`): every app/API setting in one typed class, read from environment variables or `.env` and validated at startup. A typo like `RETRIEVAL_MODE=hybird` or a chunk overlap larger than the chunk size fails immediately with a clear error. `settings.rag_config()` builds the pipeline config from it.
+
+- `src/asr/transcriber.py`  
+  - `load_wav(data)`: decodes PCM WAV (any rate, mono or stereo) into Whisper's 16 kHz mono float input.
+  - `WhisperTranscriber.transcribe(audio)`: speech-to-text with a Whisper checkpoint, with the spoken language pinned (default English).
 
 - `src/llm/client.py`  
   - `LLMClient`: HTTP client for a local LLM endpoint (e.g. LM Studio), returning structured responses used by the pipeline.
@@ -189,7 +199,7 @@ Open the printed URL (typically `http://localhost:8501`).
    - Use the file uploader in the main page to upload a research paper or technical report.  
    - The app parses it page‑wise, chunks text with metadata, and indexes all chunks into the vector store.
 2. **Ask a question**  
-   - Enter a question such as “What is the main contribution of this paper?” or “How do they evaluate their method?”.  
+   - Type a question such as “Which impact speed range gives a yellow result in a CCRs test?”, or record it with **Ask by voice**. The transcript appears in the question box, where you can correct it.  
    - Click **Generate Insight** to run retrieval + generation.
 
 3. **Inspect answer and sources**  
@@ -242,6 +252,9 @@ curl -X POST http://localhost:8000/ask \
   -H "Content-Type: application/json" \
   -d '{"question": "Which car-to-car scenarios does the AEB C2C protocol test?"}'
 
+# Ask by voice (16-bit PCM WAV); the response adds the "transcript" field
+curl -X POST http://localhost:8000/ask-audio -F "file=@question.wav"
+
 # Clear the vector store
 curl -X DELETE http://localhost:8000/clear
 ```
@@ -270,6 +283,9 @@ the app at startup with a validation error.
 | `RETRIEVAL_MODE` | `hybrid` | `hybrid` (dense + BM25 + RRF) or `dense` |
 | `RERANKER_MODEL` | `cross-encoder/ms-marco-MiniLM-L-6-v2` | Cross-encoder for hybrid mode; `none` disables reranking |
 | `CANDIDATE_K` | `20` | Candidates each retriever contributes before fusion and reranking |
+| `ASR_MODEL` | `openai/whisper-base` | Whisper checkpoint for spoken questions |
+| `ASR_LANGUAGE` | `en` | Spoken language; `none` lets Whisper detect it |
+| `ASR_MAX_SECONDS` | `60` | Longest accepted recording |
 
 ---
 
@@ -384,6 +400,33 @@ The original benchmark on five RAG research papers (`data/testset.json`, 20
 questions, dense only) is kept for reference. It is superseded by the Euro NCAP
 benchmark, which has more questions and checked labels.
 
+### Spoken questions
+
+To check voice input end to end, all 47 questions were read aloud by a synthetic
+voice (Windows SAPI, en-US) and transcribed with Whisper. The transcripts were then
+sent through the default retriever (hybrid + rerank, chunk size 1024):
+
+| questions | word error rate | CPU time per question | recall@5 | MRR@5 |
+|---|---|---|---|---|
+| typed | – | – | 0.947 | 0.824 |
+| spoken → `whisper-base` | 0.101 | 4.3 s | 0.936 | 0.798 |
+| spoken → `whisper-small` | 0.117 | 12.8 s | 0.936 | 0.823 |
+
+- **Transcription errors barely affect retrieval.** Recall drops by 0.011,
+  about half a question. Whisper mangles domain terms: "Euro NCAP" becomes
+  "Euro and CAP", "CCFhol" becomes "CC file", "HIC" becomes "HEEK". The rest of
+  the question usually carries enough meaning for hybrid search to still find
+  the page. The remaining misses come from test names garbled beyond
+  recognition ("AEB/LSS VRU" heard as "AEB slash LS SVR U") and the Lane
+  Support Systems question that typed input misses too.
+- **`whisper-base` is the default.** It matches `whisper-small` on recall at a
+  third of the CPU time. `small` ranks the right page slightly higher (MRR 0.823
+  vs 0.798), so it is worth switching to (`ASR_MODEL=openai/whisper-small`) on a GPU.
+- Part of the word error rate is formatting, not mistakes: "2020 to 2024" for
+  "2020-2024", "kilometers per hour" for "km/h".
+- **Caveat:** a clean synthetic voice is easier than real speakers, accents and
+  background noise, so treat these numbers as an upper bound.
+
 ### Generation quality
 
 Passing `--with-generation` additionally scores faithfulness and answer
@@ -410,6 +453,7 @@ These constraints are documented deliberately to encourage **trustworthy use** a
 ## Future Work
 
 - Fine-tune the cross-encoder (or try a domain-adapted one) on Euro NCAP terminology, so it stops demoting chunks that define scenario codes.
+- Bias Whisper toward the indexed documents' vocabulary (e.g. a decoding prompt built from acronyms in the corpus) so scenario codes like `CCFhol` are transcribed correctly, and re-test with real recorded speakers.
 - Investigate the Lane Support Systems table that no retriever finds, and grow the testset with questions written by real users.
 - Implement confidence scoring (e.g. based on similarity scores) and display it alongside answers.  
 - Run the RAGAS faithfulness/answer-relevancy sweep (`--with-generation`) now that retrieval-only evaluation is in place, once an OpenAI-compatible judge budget is available.  

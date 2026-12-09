@@ -14,6 +14,7 @@ torch
 transformers
 sentence-transformers
 numpy
+scipy  # resampling recorded audio to Whisper's 16 kHz
 
 # Vector Database (Qdrant is the default; Chroma stays selectable via VECTOR_STORE=chroma)
 qdrant-client

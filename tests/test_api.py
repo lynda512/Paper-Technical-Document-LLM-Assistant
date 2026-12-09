@@ -49,6 +49,53 @@ def test_ask_returns_pipeline_result(client, monkeypatch):
     fake_pipeline.answer.assert_called_once_with("What is the answer?")
 
 
+def _fake_answer_pipeline():
+    fake = MagicMock()
+    fake.answer.return_value = {
+        "answer": "5 to 15 km/h", "status": "success", "citations": [], "source_docs": [],
+        "latency_ms": 5, "retrieval_count": 0,
+    }
+    return fake
+
+
+def test_ask_audio_transcribes_then_answers(client, monkeypatch):
+    fake_pipeline = _fake_answer_pipeline()
+    transcriber = MagicMock()
+    transcriber.transcribe.return_value = "Which impact speed gives yellow in CCRs?"
+    monkeypatch.setattr(api_main, "get_pipeline", lambda: fake_pipeline)
+    monkeypatch.setattr(api_main, "get_transcriber", lambda: transcriber)
+
+    resp = client.post("/ask-audio", files={"file": ("q.wav", io.BytesIO(b"RIFF..."), "audio/wav")})
+
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["transcript"] == "Which impact speed gives yellow in CCRs?"
+    assert body["answer"] == "5 to 15 km/h"
+    transcriber.transcribe.assert_called_once_with(b"RIFF...")
+    fake_pipeline.answer.assert_called_once_with("Which impact speed gives yellow in CCRs?")
+
+
+def test_ask_audio_rejects_unreadable_audio(client, monkeypatch):
+    from src.asr.transcriber import AudioDecodeError
+
+    transcriber = MagicMock()
+    transcriber.transcribe.side_effect = AudioDecodeError("Expected a PCM WAV file")
+    monkeypatch.setattr(api_main, "get_transcriber", lambda: transcriber)
+
+    resp = client.post("/ask-audio", files={"file": ("q.mp3", io.BytesIO(b"ID3"), "audio/mpeg")})
+    assert resp.status_code == 400
+    assert "WAV" in resp.json()["detail"]
+
+
+def test_ask_audio_rejects_silence(client, monkeypatch):
+    transcriber = MagicMock()
+    transcriber.transcribe.return_value = ""
+    monkeypatch.setattr(api_main, "get_transcriber", lambda: transcriber)
+
+    resp = client.post("/ask-audio", files={"file": ("q.wav", io.BytesIO(b"RIFF"), "audio/wav")})
+    assert resp.status_code == 422
+
+
 def test_upload_rejects_non_pdf(client):
     resp = client.post(
         "/upload", files={"file": ("notes.txt", io.BytesIO(b"hello"), "text/plain")}

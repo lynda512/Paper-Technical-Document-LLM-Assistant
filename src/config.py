@@ -40,12 +40,17 @@ class Settings(BaseSettings):
     reranker_model: Optional[str] = DEFAULT_RERANKER  # "none" or empty disables reranking
     candidate_k: int = Field(20, ge=1)
 
+    # --- Speech input (Whisper via HF transformers) ---------------------------
+    asr_model: str = "openai/whisper-base"
+    asr_language: Optional[str] = "en"  # "none" or empty: let Whisper detect the language
+    asr_max_seconds: float = Field(60.0, gt=0, le=600)
+
     # --- LLM (any OpenAI-compatible server, e.g. LM Studio) -----------------
     llm_base_url: str = "http://127.0.0.1:1234/v1"
     llm_api_key: SecretStr = SecretStr("lm-studio")
     llm_model_name: str = "meta-llama-3-8b-instruct"
 
-    @field_validator("qdrant_url", "reranker_model", mode="before")
+    @field_validator("qdrant_url", "reranker_model", "asr_language", mode="before")
     @classmethod
     def _blank_or_none_means_unset(cls, value):
         if isinstance(value, str) and value.strip().lower() in ("", "none"):
@@ -90,6 +95,12 @@ class Settings(BaseSettings):
             llm_api_key=self.llm_api_key.get_secret_value(),
         )
         return replace(cfg, **overrides)
+
+    def transcriber(self):
+        """Build the Whisper transcriber for spoken questions (loads the model)."""
+        from src.asr.transcriber import WhisperTranscriber  # lazy: loads torch/transformers
+
+        return WhisperTranscriber(self.asr_model, language=self.asr_language, max_seconds=self.asr_max_seconds)
 
 
 @lru_cache(maxsize=1)

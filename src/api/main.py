@@ -4,6 +4,7 @@ from typing import List, Optional
 from fastapi import FastAPI, File, HTTPException, UploadFile
 from pydantic import BaseModel
 
+from src.asr.transcriber import AudioDecodeError
 from src.config import get_settings
 from src.ingestion.pdf_loader import load_pdf_pages
 from src.preprocessing.chunker import RecursiveChunker
@@ -19,6 +20,7 @@ app = FastAPI(title="Paper Technical Document Assistant API")
 
 _chunker = RecursiveChunker(chunk_size=settings.chunk_size, chunk_overlap=settings.chunk_overlap)
 _pipeline: Optional[RAGPipeline] = None
+_transcriber = None
 
 
 def get_pipeline() -> RAGPipeline:
@@ -26,6 +28,14 @@ def get_pipeline() -> RAGPipeline:
     if _pipeline is None:
         _pipeline = RAGPipeline(settings.rag_config(persist_dir=PERSIST_DIR))
     return _pipeline
+
+
+def get_transcriber():
+    """Whisper is loaded on the first spoken question, so text-only use never pays for it."""
+    global _transcriber
+    if _transcriber is None:
+        _transcriber = settings.transcriber()
+    return _transcriber
 
 
 class AskRequest(BaseModel):
@@ -39,6 +49,10 @@ class AskResponse(BaseModel):
     source_docs: List[str]
     latency_ms: int
     retrieval_count: int
+
+
+class AskAudioResponse(AskResponse):
+    transcript: str  # what Whisper heard, so the client can show (and check) it
 
 
 class UploadResponse(BaseModel):
@@ -73,15 +87,34 @@ def ask_question(payload: AskRequest):
     if not payload.question.strip():
         raise HTTPException(status_code=400, detail="question must not be empty.")
 
-    result = get_pipeline().answer(payload.question)
-    return AskResponse(
-        answer=result.get("answer", ""),
-        status=result.get("status", "unknown"),
-        citations=result.get("citations", []),
-        source_docs=result.get("source_docs", []),
-        latency_ms=result.get("latency_ms", 0),
-        retrieval_count=result.get("retrieval_count", 0),
-    )
+    return AskResponse(**_answer(payload.question))
+
+
+@app.post("/ask-audio", response_model=AskAudioResponse)
+def ask_audio(file: UploadFile = File(...)):
+    """Ask by voice: a WAV recording is transcribed with Whisper, then answered like /ask."""
+    # Sync on purpose: FastAPI runs it in a worker thread, so transcription doesn't
+    # block the event loop for other requests.
+    audio = file.file.read()
+    try:
+        transcript = get_transcriber().transcribe(audio)
+    except AudioDecodeError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    if not transcript:
+        raise HTTPException(status_code=422, detail="No speech recognized in the recording.")
+    return AskAudioResponse(transcript=transcript, **_answer(transcript))
+
+
+def _answer(question: str) -> dict:
+    result = get_pipeline().answer(question)
+    return {
+        "answer": result.get("answer", ""),
+        "status": result.get("status", "unknown"),
+        "citations": result.get("citations", []),
+        "source_docs": result.get("source_docs", []),
+        "latency_ms": result.get("latency_ms", 0),
+        "retrieval_count": result.get("retrieval_count", 0),
+    }
 
 
 @app.delete("/clear")
