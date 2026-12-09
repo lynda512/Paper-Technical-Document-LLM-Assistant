@@ -73,7 +73,7 @@ async def upload_pdf(file: UploadFile = File(...)):
     dest = RAW_DIR / file.filename
     dest.write_bytes(await file.read())
 
-    pages = load_pdf_pages(dest)
+    pages = load_pdf_pages(dest, **settings.clean_options)
     all_chunks = []
     for page_data in pages:
         all_chunks.extend(_chunker.chunk_page(page_data))

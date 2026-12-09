@@ -31,6 +31,10 @@ class Settings(BaseSettings):
     chunk_size: int = Field(1024, ge=64)
     chunk_overlap: int = Field(256, ge=0)
 
+    # --- PDF cleaning (src/ingestion/cleaning.py) ----------------------------
+    strip_boilerplate: bool = True   # running headers/footers and page numbers
+    skip_front_matter: bool = True   # cover, copyright and table-of-contents pages
+
     # --- Retrieval ----------------------------------------------------------
     embedding_model: str = "sentence-transformers/all-MiniLM-L6-v2"
     top_k: int = Field(4, ge=1, le=50)
@@ -68,6 +72,11 @@ class Settings(BaseSettings):
         if self.retrieval_mode == "dense":
             self.reranker_model = None
         return self
+
+    @property
+    def clean_options(self) -> dict:
+        """Keyword arguments for pdf_loader.load_pdf_pages / load_pdfs_from_dir."""
+        return {"strip_boilerplate": self.strip_boilerplate, "skip_front_matter": self.skip_front_matter}
 
     @property
     def raw_dir(self) -> Path:

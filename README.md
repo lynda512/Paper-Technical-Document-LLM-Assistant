@@ -41,7 +41,12 @@ See [Getting Started](#getting-started) below for `PYTHONPATH` setup and LLM ser
 
 -  **PDF ingestion with page metadata**  
   - Parses PDFs page‑by‑page and preserves `source` (file name) and `page` for each chunk.
-  - Uses a `RecursiveChunker` to create overlapping text chunks suitable for semantic search.
+  - Uses a `RecursiveChunker` to create overlapping text chunks suitable for semantic search. Chunk ids are deterministic, so re-indexing a document overwrites its chunks instead of duplicating them.
+
+-  **Boilerplate removal**  
+  - Running headers and footers (e.g. `Version 4.3.1` / `February 2024`) and printed page numbers are stripped before chunking. A line counts as boilerplate when it recurs at the top or bottom of at least 40% of a document's pages.
+  - Leading front matter (cover, copyright notice, table of contents) is skipped. A table of contents otherwise matches many questions without answering any.
+  - Both steps can be switched off (`STRIP_BOILERPLATE`, `SKIP_FRONT_MATTER`).
 
 -  **Table-aware parsing**  
   - Detects tables on each page (`pdf_loader._extract_tables`, via PyMuPDF's table finder) and converts them to markdown, preserving row/column structure that plain text extraction would flatten.
@@ -99,7 +104,10 @@ flowchart TD
 ### Key modules
 
 - `src/ingestion/pdf_loader.py`  
-  - `load_pdf_pages(path)`: returns a list of `{text, tables, page, source}` dicts for downstream chunking — `tables` is a list of markdown-formatted tables detected on that page.
+  - `load_pdf_pages(path)`: returns a list of `{text, tables, page, source}` dicts for downstream chunking — `tables` is a list of markdown-formatted tables detected on that page. Boilerplate is removed by default.
+
+- `src/ingestion/cleaning.py`  
+  - `clean_document(pages)`: drops leading front matter and strips repeated header/footer lines and page numbers from one document's pages.
 
 - `src/preprocessing/chunker.py`  
   - `RecursiveChunker.chunk_text()`: splits long pages into overlapping chunks while carrying over document metadata (`doc_id`, `page_number`, `file_name`).
@@ -272,6 +280,8 @@ the app at startup with a validation error.
 |---|---|---|
 | `CHUNK_SIZE` | `1024` | Characters per chunk (best setting in the [benchmark](#evaluation)) |
 | `CHUNK_OVERLAP` | `256` | Overlap between neighbouring chunks; must be smaller than `CHUNK_SIZE` |
+| `STRIP_BOILERPLATE` | `true` | Remove running headers/footers and page numbers before chunking |
+| `SKIP_FRONT_MATTER` | `true` | Skip leading cover, copyright and table-of-contents pages |
 | `DATA_DIR` | `data` | Uploaded PDFs (`raw_papers/`) and the embedded vector store (`vector_store/`) |
 | `LLM_BASE_URL` | `http://127.0.0.1:1234/v1` (compose: `http://host.docker.internal:1234/v1`) | OpenAI-compatible LLM endpoint |
 | `LLM_API_KEY` | `lm-studio` | API key sent to the LLM server |
@@ -329,6 +339,9 @@ setups are:
 - `hybrid+rerank`: hybrid, with the fused pool re-scored by the MiniLM cross-encoder
 
 ### Results (k = 5)
+
+Measured before boilerplate removal was added; see [Boilerplate removal](#boilerplate-removal)
+for the re-run with cleaned PDFs.
 
 | chunk_size | retriever | precision@5 | recall@5 | mrr@5 |
 |---|---|---|---|---|
@@ -399,6 +412,42 @@ Recall@5 / MRR@5 at chunk size 1024 (all sizes are in `*_by_tag.csv`):
 The original benchmark on five RAG research papers (`data/testset.json`, 20
 questions, dense only) is kept for reference. It is superseded by the Euro NCAP
 benchmark, which has more questions and checked labels.
+
+### Boilerplate removal
+
+The sweep was re-run with headers, footers, page numbers and front matter removed
+(the default since then). On the seven protocols, cleaning skips 3–5 front-matter pages per
+document and strips the version/date header and page number from every body page. None of
+the 47 labelled answer pages are affected.
+
+**Boilerplate no longer reaches the LLM.** Share of top-5 results that come from a
+cover, copyright or table-of-contents page (chunk size 1024):
+
+| retriever | before cleaning | after cleaning |
+|---|---|---|
+| dense | 14 / 235 results (11 of 47 questions) | **0** |
+| hybrid+rerank | 3 / 235 results (3 of 47 questions) | **0** |
+
+**The default setup's scores are unchanged:** hybrid+rerank at chunk size 1024 stays at
+recall@5 0.947 / MRR@5 0.824. Recall@5 for every setting, before → after cleaning:
+
+| chunk_size | dense | hybrid | hybrid+rerank |
+|---|---|---|---|
+| 256  | 0.819 → 0.819 | 0.830 → 0.830 | 0.936 → 0.926 |
+| 512  | 0.862 → **0.713** | 0.915 → 0.862 | 0.926 → 0.926 |
+| 1024 | 0.745 → 0.766 | 0.904 → 0.926 | 0.947 → 0.947 |
+
+**Dense-only retrieval is fragile, and the full pipeline is not.** Cleaning removes no
+answer text, but it shifts every chunk boundary by a line or two. That alone moved
+dense recall at chunk size 512 by 0.15 (7 questions). In those cases the correct chunk
+and a near-duplicate were within about 0.03 cosine distance, so small boundary shifts
+reorder them. Hybrid + reranking moved by at most 0.01 at any size. Two takeaways:
+
+- Single-setting differences for dense retrieval in the tables above are within this
+  chunking noise. Only the dense vs hybrid+rerank gap is robust.
+- Some "misses" are label gaps. "What is the CCFhol scenario?" is labelled with the
+  Safety Assist protocol only, but the AEB Car-to-Car protocol defines the scenario too.
+  The testset should accept every page that answers a question (#6).
 
 ### Spoken questions
 

@@ -3,6 +3,8 @@ from typing import List, Dict, Any
 import fitz  # PyMuPDF
 import logging
 
+from src.ingestion.cleaning import clean_document
+
 logger = logging.getLogger(__name__)
 
 def _extract_tables(page) -> List[str]:
@@ -30,7 +32,16 @@ def _extract_tables(page) -> List[str]:
     return markdown_tables
 
 
-def load_pdf_pages(path: Path) -> List[Dict[str, Any]]:
+def load_pdf_pages(
+    path: Path,
+    strip_boilerplate: bool = True,
+    skip_front_matter: bool = True,
+) -> List[Dict[str, Any]]:
+    """
+    One dict per page with text, tables, page number and source. By default, running
+    headers/footers, page numbers and leading front matter (cover, copyright, table of
+    contents) are removed; see src/ingestion/cleaning.py.
+    """
     pages_data = []
     with fitz.open(path) as doc:
         for page_num, page in enumerate(doc, start=1):
@@ -43,9 +54,9 @@ def load_pdf_pages(path: Path) -> List[Dict[str, Any]]:
                     "page": page_num,         # Must match UI key 'page'
                     "source": path.name      # Must match UI key 'source'
                 })
-    return pages_data
+    return clean_document(pages_data, strip_boilerplate=strip_boilerplate, skip_front_matter=skip_front_matter)
 
-def load_pdfs_from_dir(dir_path: Path) -> List[Dict[str, Any]]:
+def load_pdfs_from_dir(dir_path: Path, **clean_options) -> List[Dict[str, Any]]:
     """
     Discovers PDFs and flattens them into a list of page-level dictionaries.
     This prepares the data for more granular 'Task and Use Case' level analysis.
@@ -59,7 +70,7 @@ def load_pdfs_from_dir(dir_path: Path) -> List[Dict[str, Any]]:
 
     for pdf_path in pdf_files:
         logger.info(f"Processing: {pdf_path.name}")
-        pages = load_pdf_pages(pdf_path)
+        pages = load_pdf_pages(pdf_path, **clean_options)
         all_pages.extend(pages)
         
     return all_pages

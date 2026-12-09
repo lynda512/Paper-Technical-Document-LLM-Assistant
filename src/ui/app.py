@@ -73,7 +73,7 @@ if uploaded_file is not None:
 
         with st.spinner("Processing document structure..."):
             # Load text page-by-page to preserve citation metadata
-            pages = load_pdf_pages(dest)
+            pages = load_pdf_pages(dest, **settings.clean_options)
 
             all_chunks = []
             for page_data in pages:

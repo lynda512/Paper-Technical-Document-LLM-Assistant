@@ -56,7 +56,7 @@ RETRIEVERS = list(RETRIEVER_CONFIGS)
 @functools.lru_cache(maxsize=None)
 def load_pages(papers_dir: Path):
     """Parse the PDFs once per run; every chunk size x retriever config reuses the pages."""
-    return tuple(load_pdfs_from_dir(papers_dir))
+    return tuple(load_pdfs_from_dir(papers_dir, **get_settings().clean_options))
 
 
 # ---------------------------------------------------------------------------
