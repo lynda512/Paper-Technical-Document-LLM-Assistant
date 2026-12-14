@@ -56,6 +56,8 @@ class Settings(BaseSettings):
     # When the model fails every request (LM Studio's broken KV-cache/GPU state), reload it
     # with LM Studio's `lms` CLI and retry once. Only works with LM Studio on this machine.
     llm_auto_reload: bool = False
+    # Seconds to wait for one answer. An 8B model on a laptop GPU or CPU can take minutes.
+    llm_timeout: float = Field(300.0, gt=0)
 
     @field_validator("qdrant_url", "reranker_model", "asr_language", mode="before")
     @classmethod
@@ -106,6 +108,7 @@ class Settings(BaseSettings):
             llm_base_url=self.llm_base_url,
             llm_api_key=self.llm_api_key.get_secret_value(),
             llm_auto_reload=self.llm_auto_reload,
+            llm_timeout=self.llm_timeout,
         )
         return replace(cfg, **overrides)
 

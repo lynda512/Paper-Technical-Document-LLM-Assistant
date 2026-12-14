@@ -293,6 +293,7 @@ the app at startup with a validation error.
 | `LLM_BASE_URL` | `http://127.0.0.1:1234/v1` (compose: `http://host.docker.internal:1234/v1`) | OpenAI-compatible LLM endpoint |
 | `LLM_API_KEY` | `lm-studio` | API key sent to the LLM server |
 | `LLM_MODEL_NAME` | `meta-llama-3-8b-instruct` | Model name passed in chat requests |
+| `LLM_TIMEOUT` | `300` | Seconds to wait for one answer; requests are not retried automatically |
 | `LLM_AUTO_RELOAD` | `false` | Reload a model stuck in LM Studio's broken state with `lms` and retry once (LM Studio on this machine only) |
 | `EMBEDDING_MODEL` | `sentence-transformers/all-MiniLM-L6-v2` | Embedding model |
 | `TOP_K` | `4` | Number of chunks retrieved per question |
@@ -328,7 +329,16 @@ loaded, but every chat request returns HTTP 400 until the model is reloaded.
   It needs LM Studio's `lms` CLI (on `PATH` or in `~/.lmstudio/bin`) and an
   `LLM_BASE_URL` on `localhost`. Inside Docker, the CLI isn't available, so reload by hand.
 - **Long eval runs** (`--with-citations`, `--with-generation`) stop after 3 consecutive LLM
-  failures, rather than failing every remaining question.
+  failures, rather than failing every remaining question. The questions answered so far
+  are still saved, and the run exits with an error that says the results are partial.
+- **Integrated GPUs crash more often.** On a laptop with Intel Iris Xe graphics, the
+  device-lost error hit after a few to a dozen answers with the full model on the GPU.
+  A reload helped only until the next long prompt. Keep the default `LLM_TIMEOUT` (300 s)
+  or raise it. Requests are never resent automatically: LM Studio keeps generating an
+  answer the client gave up on, so a resent request runs alongside it and adds load. That
+  overlap preceded the crashes when the timeout was 120 s. Loading the model with
+  `--gpu off` avoids the GPU for generation, but on that laptop it made each answer take
+  about 6 minutes instead of 1–3.
 
 ---
 

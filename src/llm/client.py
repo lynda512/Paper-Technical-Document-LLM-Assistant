@@ -36,6 +36,7 @@ class LLMClient:
         base_url: Optional[str] = None,
         api_key: Optional[str] = None,
         auto_reload: bool = False,
+        timeout: float = 300.0,
     ):
         # Explicit arguments (from src.config.Settings via RAGConfig) win; otherwise fall
         # back to the env vars. LLM_BASE_URL lets this reach a host-machine LM Studio
@@ -47,10 +48,13 @@ class LLMClient:
         # runs on this machine, so it is ignored for remote servers.
         self.auto_reload = auto_reload
 
+        # No automatic retries: a local server keeps generating a request the client gave
+        # up on, so a resent request queues behind it and doubles the load.
         self.client = openai.OpenAI(
             base_url=self.api_base,
             api_key=self.api_key,
-            timeout=120.0
+            timeout=timeout,
+            max_retries=0,
         )
 
     def _complete(self, messages: List[Dict], max_tokens: int = 900) -> str:

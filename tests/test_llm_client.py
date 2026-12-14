@@ -15,7 +15,7 @@ def test_reads_config_from_env_vars(monkeypatch):
     assert client.api_key == "test-key"
     assert client.model_name == "my-model"
     mock_openai.assert_called_once_with(
-        base_url="http://example-host:9999/v1", api_key="test-key", timeout=120.0
+        base_url="http://example-host:9999/v1", api_key="test-key", timeout=300.0, max_retries=0
     )
 
 

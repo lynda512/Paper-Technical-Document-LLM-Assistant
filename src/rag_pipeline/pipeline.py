@@ -31,6 +31,7 @@ class RAGConfig:
     llm_base_url: Optional[str] = None
     llm_api_key: Optional[str] = None
     llm_auto_reload: bool = False  # reload a broken LM Studio model with `lms` and retry once
+    llm_timeout: float = 300.0  # seconds to wait for one answer
 
 
 def make_retriever(cfg: RAGConfig):
@@ -65,7 +66,7 @@ class RAGPipeline:
         self.cfg = cfg
         self.retriever = make_retriever(cfg)
         self.llm = LLMClient(cfg.llm_model, base_url=cfg.llm_base_url, api_key=cfg.llm_api_key,
-                             auto_reload=cfg.llm_auto_reload)
+                             auto_reload=cfg.llm_auto_reload, timeout=cfg.llm_timeout)
         self.top_k = cfg.top_k
         self.temperature = cfg.llm_temperature
 

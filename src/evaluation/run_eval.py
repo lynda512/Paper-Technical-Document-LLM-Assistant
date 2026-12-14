@@ -201,6 +201,7 @@ def run_config(testset, chunk_size, retriever_type, k, with_generation, evaluato
     pipe = build_pipeline(chunk_size, retriever_type, papers_dir, store_dir)
     scored = []
     consecutive_errors = 0
+    stopped_early = None
     p, r, rr, ndcg = [], [], [], []
     records = []
     questions, answers, contexts = [], [], []
@@ -238,11 +239,12 @@ def run_config(testset, chunk_size, retriever_type, k, with_generation, evaluato
             records[-1].update(scored[-1])
             consecutive_errors = consecutive_errors + 1 if scored[-1]["llm_error"] else 0
             if consecutive_errors >= MAX_CONSECUTIVE_LLM_ERRORS:
-                pipe.rag.retriever.close()
-                raise RuntimeError(
-                    f"Stopping: the LLM failed {consecutive_errors} questions in a row "
+                # Keep what was answered so far; main() saves it and stops the sweep.
+                stopped_early = (
+                    f"the LLM failed {consecutive_errors} questions in a row "
                     f"(last at {ex.get('id', ex['question'])!r}). {response.get('answer', '')}"
                 )
+                break
             questions.append(ex["question"])
             answers.append(response.get("answer", ""))
             contexts.append([c["text"] for c in chunks])
@@ -258,7 +260,9 @@ def run_config(testset, chunk_size, retriever_type, k, with_generation, evaluato
     }
     if scored:
         row.update(summarize_citations(scored))
-    if with_generation:
+    if stopped_early:
+        row["stopped_early"] = stopped_early
+    elif with_generation:
         df = evaluator.compute_generation_metrics(questions, answers, contexts)["detailed_report"]
         row["faithfulness"] = df["faithfulness"].mean()
         row["answer_relevancy"] = df["answer_relevancy"].mean()
@@ -301,6 +305,10 @@ def main():
                                    store_dir, with_citations=args.with_citations)
             rows.append(row)
             records.extend(recs)
+            if row.get("stopped_early"):
+                break
+        if rows and rows[-1].get("stopped_early"):
+            break
 
     out = Path(args.out)
     results = pd.DataFrame(rows).round(3)
@@ -328,6 +336,8 @@ def main():
                                        values=metric, sort=False).to_string())
 
     print("\nSaved to " + ", ".join(str(x) for x in saved))
+    if rows and rows[-1].get("stopped_early"):
+        sys.exit(f"\nStopped early, results above are partial: {rows[-1]['stopped_early']}")
 
 
 if __name__ == "__main__":

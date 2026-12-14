@@ -108,6 +108,10 @@ def test_run_config_stops_after_consecutive_llm_errors(monkeypatch):
     testset = [{"id": f"ncap-{i:03d}", "question": "q?", "sources": [{"doc": "a.pdf", "pages": [5]}]}
                for i in range(1, 11)]
 
-    with pytest.raises(RuntimeError, match="failed 3 questions in a row.*Reload the model"):
-        run_eval.run_config(testset, 256, "dense", 3, False, None, None, None, with_citations=True)
+    row, records = run_eval.run_config(testset, 256, "dense", 3, False, None, None, None, with_citations=True)
+
     assert pipe.calls == run_eval.MAX_CONSECUTIVE_LLM_ERRORS
+    assert "failed 3 questions in a row" in row["stopped_early"]
+    assert "Reload the model" in row["stopped_early"]
+    assert len(records) == 3  # answered questions are kept for the partial results
+    assert row["llm_errors"] == 3
