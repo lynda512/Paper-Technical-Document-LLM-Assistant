@@ -164,7 +164,7 @@
   {
     "id": "ncap-010",
     "question": "What whiplash precondition applies before CCRs points are awarded?",
-    "ground_truth": "The front seat whiplash score must be rated at least Good.",
+    "ground_truth": "The front seat whiplash score must be Good.",
     "question_type": "lookup",
     "modality": "text",
     "multi_section": false,
@@ -270,7 +270,7 @@
   {
     "id": "ncap-015",
     "question": "What is the CCFhol scenario?",
-    "ground_truth": "Car-to-Car Front Head-On Lane change: an oncoming vehicle intentionally moves into the lane to overtake and the fronts collide.",
+    "ground_truth": "CCFhol is Car-to-Car Front Head-On Lane change, where the VUT travels straight in its lane and strikes an oncoming vehicle that intentionally moved into that lane to attempt an overtake",
     "question_type": "acronym",
     "modality": "text",
     "multi_section": false,
