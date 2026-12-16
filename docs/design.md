@@ -1,0 +1,48 @@
+# Design Choices, Limitations & Future Work
+
+[← Back to README](../README.md)
+
+## Design choices and limitations
+
+- **Local-first.** The system works with a locally hosted LLM. Documents never leave the
+  machine, but hardware and latency are the user's responsibility.
+- **Hybrid + reranking by default.** Chosen from the measured ablation, not by assumption
+  (see [Evaluation](evaluation.md)). The reranker costs roughly 200–400 ms per query on
+  CPU plus loading a second model at startup. `RERANKER_MODEL=none` or
+  `RETRIEVAL_MODE=dense` trade accuracy for speed.
+- **One chunk size everywhere.** The app and API chunk at 1024 characters with 256
+  overlap, the setting with the best MRR in the benchmark. With hybrid + reranking, 256
+  and 512 score within noise of it on recall; 256 is better on formulas, which a small
+  chunk doesn't dilute. The eval sweeps 256/512/1024 with the same overlap ratio
+  (chunk size / 4).
+- **In-memory BM25 index.** Rebuilt from the vector store on startup and on every
+  upload. Fine for a few thousand chunks; it should move out of application memory to
+  scale.
+- **Page-level, not sentence-level citations.** Metadata tracks pages and file names;
+  within-page highlighting is not implemented.
+- **Table detection is heuristic.** PyMuPDF's table finder works well on simple bordered
+  tables but can miss or fragment complex multi-row-group tables, and occasionally
+  misfires on figures. Detections with fewer than 2 rows or columns are dropped, but this
+  is not full layout analysis: verify table-derived answers (tagged `Table` in citations)
+  against the source.
+- **Model quality.** Answer quality depends heavily on the local model; small models can
+  hallucinate, especially on very technical content.
+
+## Future work
+
+- Fine-tune the cross-encoder (or try a domain-adapted one) on Euro NCAP terminology, so
+  it stops demoting chunks that define scenario codes.
+- Bias Whisper toward the indexed documents' vocabulary (e.g. a decoding prompt built
+  from acronyms in the corpus) so codes like `CCFhol` are transcribed correctly, and
+  re-test with real recorded speakers.
+- Decompose multi-section questions into sub-queries (one retrieval each) and merge the
+  results; today only 2–4 of 8 such questions get every required section into the top 5.
+- Investigate the Lane Support Systems table and the AEB acceleration-filter page that no
+  retriever finds, and grow the testset with questions written by real users.
+- Run the citation-accuracy evaluation (`--with-citations`) across setups with the local
+  LLM, and the RAGAS faithfulness/answer-relevancy sweep (`--with-generation`) once an
+  OpenAI API budget for the GPT-4o-mini judge is available.
+- Implement confidence scoring (e.g. based on similarity or reranker scores) and display it alongside
+  answers.
+- Support multiple document collections (e.g. "regulations", "test protocols",
+  "internal policies") with filters in the UI.
