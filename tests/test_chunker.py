@@ -99,3 +99,62 @@ def test_chunk_ids_differ_between_chunk_settings():
     small = {c["chunk_id"] for c in RecursiveChunker(chunk_size=100, chunk_overlap=20).chunk_text(PAGE["text"], PAGE)}
     large = {c["chunk_id"] for c in RecursiveChunker(chunk_size=200, chunk_overlap=50).chunk_text(PAGE["text"], PAGE)}
     assert small.isdisjoint(large)
+
+
+def _texts(chunker, text):
+    return [c["text"] for c in chunker.chunk_text(text, doc_metadata={})]
+
+
+def test_chunks_break_at_word_boundaries():
+    text = " ".join(f"word{i}" for i in range(200))
+    chunks = _texts(RecursiveChunker(chunk_size=50, chunk_overlap=10), text)
+
+    words = set(text.split())
+    assert len(chunks) > 1
+    assert all(len(c) <= 50 for c in chunks)
+    # every chunk is made of whole words: no word is cut in two
+    assert all(set(c.split()) <= words for c in chunks)
+
+
+def test_paragraphs_are_preferred_over_finer_boundaries():
+    para_a = "First paragraph sentence one. Sentence two."
+    para_b = "Second paragraph sentence one. Sentence two."
+    chunks = _texts(RecursiveChunker(chunk_size=60, chunk_overlap=0), f"{para_a}\n\n{para_b}")
+
+    assert chunks == [para_a, para_b]
+
+
+def test_long_line_falls_back_to_sentences():
+    text = "Alpha beta gamma delta. Epsilon zeta eta theta. Iota kappa lambda mu."
+    chunks = _texts(RecursiveChunker(chunk_size=30, chunk_overlap=0), text)
+
+    assert chunks == ["Alpha beta gamma delta.", "Epsilon zeta eta theta.", "Iota kappa lambda mu."]
+
+
+def test_overlap_repeats_whole_trailing_words():
+    text = " ".join(f"w{i:02d}" for i in range(30))  # "w00 w01 ... w29"
+    chunks = _texts(RecursiveChunker(chunk_size=20, chunk_overlap=8), text)
+
+    for prev, nxt in zip(chunks, chunks[1:]):
+        shared = nxt.split()[0]
+        assert shared in prev.split()  # the next chunk starts with a word from the previous one
+
+
+def test_chunking_loses_no_text():
+    text = "Para one line one.\nPara one line two.\n\nPara two is a little longer than the rest. It ends here."
+    chunks = _texts(RecursiveChunker(chunk_size=40, chunk_overlap=0), text)
+
+    assert "".join(chunks).replace(" ", "").replace("\n", "") == text.replace(" ", "").replace("\n", "")
+
+
+def test_overlap_must_be_smaller_than_chunk_size():
+    import pytest
+    with pytest.raises(ValueError):
+        RecursiveChunker(chunk_size=100, chunk_overlap=100)
+
+
+def test_line_metadata_points_at_chunk_start():
+    text = "line one\nline two\n\nline four is here"
+    chunks = RecursiveChunker(chunk_size=20, chunk_overlap=0).chunk_text(text, doc_metadata={})
+
+    assert [(c["text"], c["line"]) for c in chunks] == [("line one\nline two", 1), ("line four is here", 4)]

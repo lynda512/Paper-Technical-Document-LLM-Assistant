@@ -83,7 +83,8 @@ Modules and data flow in detail: [docs/architecture.md](docs/architecture.md).
 
 ## Results
 
-Retrieval on 83 Euro NCAP questions, k = 5, chunk size 1024 (default):
+Retrieval on 83 Euro NCAP questions, k = 5, chunk size 1024 (default). Measured before
+the chunker was changed to split at word and sentence boundaries; to be re-run:
 
 | retriever | recall@5 | mrr@5 | ndcg@5 |
 |---|---|---|---|
@@ -121,7 +122,7 @@ startup with a validation error.
 | `LLM_TIMEOUT` | `300` | Seconds to wait for one answer; requests are not retried automatically |
 | `LLM_AUTO_RELOAD` | `false` | Reload a model stuck in LM Studio's broken state with `lms` and retry once (LM Studio on this machine only) |
 | `EMBEDDING_MODEL` | `sentence-transformers/all-MiniLM-L6-v2` | Embedding model |
-| `TOP_K` | `4` | Number of chunks retrieved per question |
+| `TOP_K` | `5` | Number of chunks passed to the LLM per question (the benchmark reports k = 5) |
 | `VECTOR_STORE` | `qdrant` | `qdrant` or `chroma` |
 | `QDRANT_URL` | unset (compose: `http://qdrant:6333`) | Qdrant server; unset = embedded Qdrant in `data/vector_store` |
 | `RETRIEVAL_MODE` | `hybrid` | `hybrid` (dense + BM25 + RRF) or `dense` |

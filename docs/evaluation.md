@@ -65,7 +65,9 @@ python scripts/check_testset.py   # 83 questions across 7 documents ... OK
 ## Method
 
 `src/evaluation/run_eval.py` re-indexes the documents for each chunk size × retriever
-setup and measures whether a labelled page shows up in the top-k results
+setup. It indexes only the PDFs the testset labels refer to; other PDFs in
+`--papers-dir` are ignored (and listed), so they can't add unlabelled competing pages. It
+then measures whether a labelled page shows up in the top-k results
 (`src/evaluation/retrieval_metrics.py`):
 
 - **Recall@k** is a hit rate for single-section questions (any labelled page counts) and
@@ -92,6 +94,11 @@ setups are:
 - `hybrid+rerank`: hybrid, with the fused pool re-scored by the MiniLM cross-encoder
 
 ## Results (k = 5)
+
+> **These results predate the chunker fix.** They were measured with a chunker that cut
+> text at fixed character counts, so about three quarters of chunks ended mid-word. The
+> chunker now splits at paragraph, line, sentence and word boundaries. Every number on
+> this page needs a re-run.
 
 83 questions, PDFs cleaned of boilerplate (the default):
 

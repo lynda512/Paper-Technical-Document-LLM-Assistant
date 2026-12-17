@@ -37,7 +37,7 @@ class Settings(BaseSettings):
 
     # --- Retrieval ----------------------------------------------------------
     embedding_model: str = "sentence-transformers/all-MiniLM-L6-v2"
-    top_k: int = Field(4, ge=1, le=50)
+    top_k: int = Field(5, ge=1, le=50)  # matches the k the benchmark reports
     vector_store: Literal["qdrant", "chroma"] = "qdrant"
     qdrant_url: Optional[str] = None  # unset: embedded Qdrant under data_dir/vector_store
     retrieval_mode: Literal["hybrid", "dense"] = "hybrid"

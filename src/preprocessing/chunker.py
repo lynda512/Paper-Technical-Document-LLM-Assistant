@@ -1,4 +1,4 @@
-from typing import List, Dict
+from typing import List, Dict, Sequence
 import hashlib
 import logging
 
@@ -15,20 +15,27 @@ def make_chunk_id(doc_id: str, page: int, kind: str, index: int, text: str) -> s
     return f"{doc_id}_p{page}_{kind}{index}_{digest}"
 
 
+DEFAULT_SEPARATORS = ("\n\n", "\n", ". ", " ", "")
+
+
 class RecursiveChunker:
     """
-    Industry-standard chunker that splits text based on a hierarchy 
-    to preserve semantic meaning and metadata for citations.
+    Splits text at the coarsest natural boundary that keeps chunks within
+    `chunk_size` characters: paragraphs first, then lines, sentences, words, and
+    single characters only as a last resort. Neighbouring chunks share up to
+    `chunk_overlap` characters, made of whole pieces at the same boundary level.
     """
     def __init__(
         self,
         chunk_size: int = 1000,
         chunk_overlap: int = 200,
-        separators: List[str] = ["\n\n", "\n", ". ", " ", ""],
+        separators: Sequence[str] = DEFAULT_SEPARATORS,
     ):
+        if chunk_overlap >= chunk_size:
+            raise ValueError(f"chunk_overlap ({chunk_overlap}) must be smaller than chunk_size ({chunk_size}).")
         self.chunk_size = chunk_size
         self.chunk_overlap = chunk_overlap
-        self.separators = separators
+        self.separators = list(separators)
 
     def chunk_text(
         self,
@@ -46,12 +53,15 @@ class RecursiveChunker:
         split_texts = self._recursive_split(text, self.separators)
 
         chunks = []
-        current_char = 0  # track position to estimate line
+        search_from = 0  # chunks appear in order, so each is found after the previous start
 
         for index, chunk_content in enumerate(split_texts):
-            # rough line estimate: count newlines up to this chunk
-            prefix = text[:current_char]
-            approx_line = prefix.count("\n") + 1
+            # line on which the chunk starts within the page text
+            start = text.find(chunk_content, search_from)
+            if start < 0:
+                start = search_from
+            approx_line = text.count("\n", 0, start) + 1
+            search_from = start + 1
 
             chunks.append(
                 {
@@ -65,8 +75,6 @@ class RecursiveChunker:
                     "content_type": "text",
                 }
             )
-
-            current_char += len(chunk_content)
 
         return chunks
 
@@ -99,19 +107,63 @@ class RecursiveChunker:
 
     def _recursive_split(self, text: str, separators: List[str]) -> List[str]:
         """
-        Handles the sliding-window splitting logic.
+        Splits `text` on the first separator it contains, recurses into pieces that
+        are still longer than chunk_size with the finer separators, and merges small
+        pieces back up into chunks of at most chunk_size characters.
         """
-        final_chunks = []
-        current_start = 0
+        sep_index = next(
+            (i for i, s in enumerate(separators) if s == "" or s in text),
+            len(separators),
+        )
+        if sep_index == len(separators):  # no separators configured: fall back to characters
+            separator, finer = "", []
+        else:
+            separator, finer = separators[sep_index], separators[sep_index + 1:]
 
-        while current_start < len(text):
-            end = min(current_start + self.chunk_size, len(text))
-            chunk = text[current_start:end]
-            final_chunks.append(chunk)
+        chunks: List[str] = []
+        pending: List[str] = []  # pieces short enough to merge
+        for piece in self._split_keeping_separator(text, separator):
+            if len(piece) <= self.chunk_size:
+                pending.append(piece)
+                continue
+            chunks.extend(self._merge(pending))
+            pending = []
+            if finer:
+                chunks.extend(self._recursive_split(piece, finer))
+            else:
+                chunks.extend(self._merge(list(piece)))
+        chunks.extend(self._merge(pending))
+        return chunks
 
-            if end == len(text):
-                break
+    @staticmethod
+    def _split_keeping_separator(text: str, separator: str) -> List[str]:
+        """Splits text after each separator, so joining the pieces gives the text back."""
+        if separator == "":
+            return list(text)
+        parts = text.split(separator)
+        pieces = [p + separator for p in parts[:-1]] + [parts[-1]]
+        return [p for p in pieces if p]
 
-            current_start += (self.chunk_size - self.chunk_overlap)
-
-        return final_chunks
+    def _merge(self, pieces: List[str]) -> List[str]:
+        """
+        Packs consecutive pieces into chunks of at most chunk_size characters.
+        Each new chunk starts with the trailing pieces of the previous one that
+        fit in chunk_overlap characters.
+        """
+        chunks: List[str] = []
+        window: List[str] = []
+        length = 0
+        for piece in pieces:
+            if window and length + len(piece) > self.chunk_size:
+                chunk = "".join(window).strip()
+                if chunk:
+                    chunks.append(chunk)
+                # keep the tail of the window as overlap, as long as the next piece still fits
+                while window and (length > self.chunk_overlap or length + len(piece) > self.chunk_size):
+                    length -= len(window.pop(0))
+            window.append(piece)
+            length += len(piece)
+        chunk = "".join(window).strip()
+        if chunk:
+            chunks.append(chunk)
+        return chunks

@@ -18,7 +18,7 @@ Ground truth is labelled by document + page, NOT chunk id, so it stays valid
 when the chunk size changes.
 
 PDFs referenced by testset.json must live under --papers-dir (default
-data/raw_papers) so build_pipeline() can index them.
+data/raw_papers) so build_pipeline() can index them. Other PDFs there are ignored.
 """
 import argparse
 import functools
@@ -37,7 +37,7 @@ if str(_PROJECT_ROOT) not in sys.path:
 
 from src.evaluation.citations import citation_accuracy, parse_citations
 from src.evaluation.retrieval_metrics import hit_at_k, ndcg_at_k, precision_at_k, recall_at_k, rr_at_k
-from src.ingestion.pdf_loader import load_pdfs_from_dir
+from src.ingestion.pdf_loader import load_pdf_pages
 from src.preprocessing.chunker import RecursiveChunker
 from src.config import DEFAULT_RERANKER, get_settings
 from src.rag_pipeline.pipeline import RAGPipeline
@@ -59,10 +59,29 @@ RETRIEVERS = list(RETRIEVER_CONFIGS)
 MAX_CONSECUTIVE_LLM_ERRORS = 3
 
 
+def testset_docs(testset) -> tuple:
+    """The PDFs a testset's labels refer to, sorted."""
+    return tuple(sorted({s["doc"] for ex in testset for s in ex.get("sources", [])}))
+
+
 @functools.lru_cache(maxsize=None)
-def load_pages(papers_dir: Path):
-    """Parse the PDFs once per run; every chunk size x retriever config reuses the pages."""
-    return tuple(load_pdfs_from_dir(papers_dir, **get_settings().clean_options))
+def load_pages(papers_dir: Path, docs: tuple):
+    """
+    Parse the testset's PDFs once per run; every chunk size x retriever config reuses
+    the pages. Only `docs` are indexed: other PDFs in the folder would add unlabelled
+    pages that compete with the labelled ones and make runs incomparable.
+    """
+    missing = [d for d in docs if not (papers_dir / d).is_file()]
+    if missing:
+        raise FileNotFoundError(
+            f"PDFs named in the testset are missing from {papers_dir}: {missing}. "
+            "For the Euro NCAP testset, run scripts/download_euroncap.py."
+        )
+    extra = sorted(p.name for p in papers_dir.glob("*.pdf") if p.name not in docs)
+    if extra:
+        print(f"Not indexing PDFs the testset doesn't reference: {extra}")
+    clean_options = get_settings().clean_options
+    return tuple(page for d in docs for page in load_pdf_pages(papers_dir / d, **clean_options))
 
 
 # ---------------------------------------------------------------------------
@@ -71,7 +90,8 @@ def load_pages(papers_dir: Path):
 class EvalPipeline:
     """Adapts RAGPipeline to the .retrieve()/.answer() interface run_config() expects."""
 
-    def __init__(self, chunk_size: int, retriever_type: str, papers_dir: Path, persist_dir: Path):
+    def __init__(self, chunk_size: int, retriever_type: str, papers_dir: Path, persist_dir: Path,
+                 docs: tuple):
         if retriever_type not in RETRIEVER_CONFIGS:
             raise ValueError(f"Unknown retriever {retriever_type!r}; choose from {RETRIEVERS}.")
 
@@ -92,7 +112,7 @@ class EvalPipeline:
         # Overlap = chunk_size // 4, the same ratio as the app default (1024 / 256).
         chunker = RecursiveChunker(chunk_size=chunk_size, chunk_overlap=chunk_size // 4)
         chunks = []
-        for page in load_pages(papers_dir):
+        for page in load_pages(papers_dir, docs):
             chunks.extend(chunker.chunk_page(page))
         if not chunks:
             raise RuntimeError(f"No PDF pages found in {papers_dir}; add papers there before running eval.")
@@ -117,13 +137,14 @@ class EvalPipeline:
         )
 
 
-def build_pipeline(chunk_size: int, retriever_type: str, papers_dir: Path, store_dir: Path) -> EvalPipeline:
+def build_pipeline(chunk_size: int, retriever_type: str, papers_dir: Path, store_dir: Path,
+                   docs: tuple) -> EvalPipeline:
     """
-    Re-indexes the PDFs in `papers_dir` at `chunk_size` into an isolated
+    Re-indexes the testset's PDFs (`docs`, from `papers_dir`) at `chunk_size` into an isolated
     vector store and returns an EvalPipeline exposing .retrieve()/.answer().
     """
     persist_dir = store_dir / f"cs{chunk_size}_{retriever_type}"
-    return EvalPipeline(chunk_size, retriever_type, papers_dir, persist_dir)
+    return EvalPipeline(chunk_size, retriever_type, papers_dir, persist_dir, docs)
 
 
 # ---------------------------------------------------------------------------
@@ -198,7 +219,7 @@ def summarize_citations(scored) -> dict:
 def run_config(testset, chunk_size, retriever_type, k, with_generation, evaluator, papers_dir, store_dir,
                with_citations=False):
     """Returns (summary row, per-question records) for one chunk size x retriever setup."""
-    pipe = build_pipeline(chunk_size, retriever_type, papers_dir, store_dir)
+    pipe = build_pipeline(chunk_size, retriever_type, papers_dir, store_dir, testset_docs(testset))
     scored = []
     consecutive_errors = 0
     stopped_early = None

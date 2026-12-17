@@ -10,6 +10,10 @@
   (see [Evaluation](evaluation.md)). The reranker costs roughly 200–400 ms per query on
   CPU plus loading a second model at startup. `RERANKER_MODEL=none` or
   `RETRIEVAL_MODE=dense` trade accuracy for speed.
+- **Chunks are measured in characters, not tokens.** MiniLM embeds at most 256 tokens.
+  At chunk size 1024, about 11% of text chunks exceed that and are embedded from their
+  start only; tables, kept whole at any chunk size, exceed it more than half the time.
+  BM25 and the reranker still see the full text.
 - **One chunk size everywhere.** The app and API chunk at 1024 characters with 256
   overlap, the setting with the best MRR in the benchmark. With hybrid + reranking, 256
   and 512 score within noise of it on recall; 256 is better on formulas, which a small
@@ -37,6 +41,11 @@
   re-test with real recorded speakers.
 - Decompose multi-section questions into sub-queries (one retrieval each) and merge the
   results; today only 2–4 of 8 such questions get every required section into the top 5.
+- Re-run the benchmark with the boundary-aware chunker; all published numbers predate it.
+- Stop embeddings from truncating long chunks: split tables by rows with the header
+  repeated, or use an embedder with a longer input limit.
+- Score answers for correctness against `ground_truth` (e.g. with an LLM judge) and add
+  unanswerable questions to test the "not enough information" refusal.
 - Investigate the Lane Support Systems table and the AEB acceleration-filter page that no
   retriever finds, and grow the testset with questions written by real users.
 - Run the citation-accuracy evaluation (`--with-citations`) across setups with the local

@@ -33,6 +33,10 @@ flowchart TD
   and converted to markdown, which preserves the row/column structure that plain text
   extraction flattens. Each table becomes its own unsplit chunk, tagged
   `content_type="table"`.
+- **Recursive chunking.** Text is split at the coarsest boundary that keeps a chunk
+  within `CHUNK_SIZE` characters: paragraphs, then lines, sentences and words. Single
+  characters are used only for a "word" longer than a chunk. Neighbouring chunks
+  overlap by up to `CHUNK_OVERLAP` characters of whole words or sentences.
 - **Deterministic chunk ids.** Re-indexing a document overwrites its chunks instead of
   duplicating them.
 
@@ -71,7 +75,7 @@ the question box first, so a misheard scenario code can be corrected.
 |---|---|
 | `src/ingestion/pdf_loader.py` | `load_pdf_pages(path)`: list of `{text, tables, page, source}` dicts; `tables` holds markdown tables found on the page. Boilerplate is removed by default. |
 | `src/ingestion/cleaning.py` | `clean_document(pages)`: drops leading front matter, strips repeated header/footer lines and page numbers. |
-| `src/preprocessing/chunker.py` | `RecursiveChunker.chunk_text()` splits pages into overlapping chunks with metadata (`doc_id`, `page_number`, `file_name`). `chunk_page(page_data)` is the ingestion entry point and adds each table as its own chunk. |
+| `src/preprocessing/chunker.py` | `RecursiveChunker.chunk_text()` splits pages at paragraph, line, sentence or word boundaries into overlapping chunks with metadata (`doc_id`, `page_number`, `file_name`). `chunk_page(page_data)` is the ingestion entry point and adds each table as its own chunk. |
 | `src/embeddings/embedder.py` | Wraps `sentence-transformers` for documents and queries. |
 | `src/retrieval/qdrant_retriever.py` | `QdrantRetriever` (default): idempotent `add_documents()`, metadata-filtered `query()`, `clear()`, `close()`. |
 | `src/retrieval/retriever.py` | `ChromaRetriever`: the same interface on Chroma. |

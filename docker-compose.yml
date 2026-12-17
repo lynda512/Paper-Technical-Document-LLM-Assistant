@@ -8,7 +8,7 @@ services:
       - LLM_API_KEY=${LLM_API_KEY:-lm-studio}
       - LLM_MODEL_NAME=${LLM_MODEL_NAME:-meta-llama-3-8b-instruct}
       - EMBEDDING_MODEL=${EMBEDDING_MODEL:-sentence-transformers/all-MiniLM-L6-v2}
-      - TOP_K=${TOP_K:-4}
+      - TOP_K=${TOP_K:-5}
       - CHUNK_SIZE=${CHUNK_SIZE:-1024}
       - CHUNK_OVERLAP=${CHUNK_OVERLAP:-256}
       - VECTOR_STORE=${VECTOR_STORE:-qdrant}

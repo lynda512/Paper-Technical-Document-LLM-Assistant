@@ -115,3 +115,28 @@ def test_run_config_stops_after_consecutive_llm_errors(monkeypatch):
     assert "Reload the model" in row["stopped_early"]
     assert len(records) == 3  # answered questions are kept for the partial results
     assert row["llm_errors"] == 3
+
+
+def test_testset_docs_lists_each_labelled_pdf_once():
+    from src.evaluation.run_eval import testset_docs
+    testset = [
+        {"sources": [{"doc": "b.pdf", "pages": [1]}, {"doc": "a.pdf", "pages": [2]}]},
+        {"sources": [{"doc": "a.pdf", "pages": [3]}]},
+    ]
+    assert testset_docs(testset) == ("a.pdf", "b.pdf")
+
+
+def test_load_pages_indexes_only_testset_pdfs(make_pdf, tmp_path):
+    from src.evaluation.run_eval import load_pages
+    make_pdf("labelled.pdf", ["Labelled page one.", "Labelled page two."])
+    make_pdf("unrelated.pdf", ["Unrelated page."])
+
+    pages = load_pages(tmp_path, ("labelled.pdf",))
+
+    assert {p["source"] for p in pages} == {"labelled.pdf"}
+
+
+def test_load_pages_fails_on_missing_testset_pdf(tmp_path):
+    from src.evaluation.run_eval import load_pages
+    with pytest.raises(FileNotFoundError, match="missing.pdf"):
+        load_pages(tmp_path, ("missing.pdf",))
