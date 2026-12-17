@@ -12,7 +12,7 @@ regulation**: retrieval is evaluated on seven Euro NCAP assessment and test prot
 Questions like "Which impact speed range gives a yellow result in a CCRs test?" hinge on
 specific thresholds, table values and scenario codes spread over hundreds of
 near-identical pages. On those, embedding search alone misses the right page for about
-1 question in 4 to 5; the full pipeline misses about 1 in 12.
+1 question in 5; the full pipeline misses about 1 in 20.
 
 ---
 
@@ -63,7 +63,7 @@ an OpenAI-compatible LLM server (e.g. LM Studio) on your host. See
 - **Hybrid retrieval (default):** dense search and BM25, fused with Reciprocal Rank
   Fusion, so acronyms, test codes and thresholds that embeddings blur are still found.
 - **Cross-encoder reranking:** re-scores the fused top-20. On the Euro NCAP benchmark
-  the full pipeline lifts recall@5 from 0.75–0.80 (dense only) to 0.92–0.94.
+  the full pipeline lifts recall@5 from 0.78–0.80 (dense only) to 0.90–0.93.
 - **Voice questions:** local speech-to-text with Whisper, in the UI or via `POST /ask-audio`.
 - **Cited answers from a local LLM:** any OpenAI-compatible server, e.g. LM Studio.
 - **Robust LLM client:** detects LM Studio's broken-model state and can reload the model.
@@ -83,19 +83,18 @@ Modules and data flow in detail: [docs/architecture.md](docs/architecture.md).
 
 ## Results
 
-Retrieval on 83 Euro NCAP questions, k = 5, chunk size 1024 (default). Measured before
-the chunker was changed to split at word and sentence boundaries; to be re-run:
+Retrieval on 83 Euro NCAP questions, k = 5, chunk size 1024 (default):
 
 | retriever | recall@5 | mrr@5 | ndcg@5 |
 |---|---|---|---|
-| dense         | 0.777 | 0.645 | 0.670 |
-| hybrid        | 0.892 | 0.742 | 0.762 |
-| **hybrid+rerank** | **0.916** | **0.843** | **0.848** |
+| dense         | 0.777 | 0.662 | 0.684 |
+| hybrid        | 0.880 | 0.749 | 0.766 |
+| **hybrid+rerank** | **0.922** | **0.836** | **0.846** |
 
-- Hybrid + reranking wins at every chunk size: recall +0.14–0.17 and MRR +0.14–0.20 over
+- Hybrid + reranking wins at every chunk size: recall +0.12–0.15 and MRR +0.15–0.17 over
   dense search.
-- Tables gain most from reranking: MRR on table questions rises from 0.53 to 0.90.
-- The clear gap is questions spanning two sections (recall 0.63 at chunk size 1024),
+- Tables gain most from reranking: MRR on table questions rises from 0.58 to 0.90.
+- The clear gap is questions spanning two sections (recall 0.69 at chunk size 1024),
   which call for query decomposition.
 
 Full method, all chunk sizes, breakdowns and caveats: [docs/evaluation.md](docs/evaluation.md).

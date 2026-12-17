@@ -34,14 +34,13 @@
 
 ## Future work
 
-- Fine-tune the cross-encoder (or try a domain-adapted one) on Euro NCAP terminology, so
-  it stops demoting chunks that define scenario codes.
+- Fine-tune the cross-encoder (or try a domain-adapted one) on Euro NCAP terminology;
+  today it doesn't rank chunks that define scenario codes any higher than dense search.
 - Bias Whisper toward the indexed documents' vocabulary (e.g. a decoding prompt built
   from acronyms in the corpus) so codes like `CCFhol` are transcribed correctly, and
   re-test with real recorded speakers.
 - Decompose multi-section questions into sub-queries (one retrieval each) and merge the
-  results; today only 2–4 of 8 such questions get every required section into the top 5.
-- Re-run the benchmark with the boundary-aware chunker; all published numbers predate it.
+  results; today only 2–3 of 8 such questions get every required section into the top 5.
 - Stop embeddings from truncating long chunks: split tables by rows with the header
   repeated, or use an embedder with a longer input limit.
 - Score answers for correctness against `ground_truth` (e.g. with an LLM judge) and add
@@ -51,7 +50,7 @@
 - Run the citation-accuracy evaluation (`--with-citations`) across setups with the local
   LLM, and the RAGAS faithfulness/answer-relevancy sweep (`--with-generation`) once an
   OpenAI API budget for the GPT-4o-mini judge is available.
-- Implement confidence scoring (e.g. based on similarity or reranker scores) and display it alongside
-  answers.
+- Implement confidence scoring (e.g. based on similarity or reranker scores) and display it
+  alongside answers.
 - Support multiple document collections (e.g. "regulations", "test protocols",
   "internal policies") with filters in the UI.

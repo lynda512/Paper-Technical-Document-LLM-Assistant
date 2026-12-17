@@ -95,45 +95,43 @@ setups are:
 
 ## Results (k = 5)
 
-> **These results predate the chunker fix.** They were measured with a chunker that cut
-> text at fixed character counts, so about three quarters of chunks ended mid-word. The
-> chunker now splits at paragraph, line, sentence and word boundaries. Every number on
-> this page needs a re-run.
-
-83 questions, PDFs cleaned of boilerplate (the default):
+83 questions, PDFs cleaned of boilerplate (the default), boundary-aware chunking:
 
 | chunk_size | retriever | precision@5 | recall@5 | mrr@5 | ndcg@5 |
 |---|---|---|---|---|---|
-| 256  | dense         | 0.183 | 0.795 | 0.680 | 0.701 |
-| 256  | hybrid        | 0.195 | 0.861 | 0.727 | 0.748 |
-| 256  | hybrid+rerank | 0.217 | **0.940** | 0.824 | 0.841 |
-| 512  | dense         | 0.169 | 0.747 | 0.645 | 0.665 |
-| 512  | hybrid        | 0.202 | 0.880 | 0.711 | 0.747 |
-| 512  | hybrid+rerank | 0.207 | 0.916 | 0.828 | 0.839 |
-| 1024 | dense         | 0.176 | 0.777 | 0.645 | 0.670 |
-| 1024 | hybrid        | 0.202 | 0.892 | 0.742 | 0.762 |
-| **1024** | **hybrid+rerank** | **0.210** | **0.916** | **0.843** | **0.848** |
+| 256  | dense         | 0.183 | 0.795 | 0.676 | 0.695 |
+| 256  | hybrid        | 0.190 | 0.855 | 0.728 | 0.747 |
+| 256  | hybrid+rerank | 0.212 | **0.934** | 0.824 | 0.837 |
+| 512  | dense         | 0.178 | 0.783 | 0.658 | 0.681 |
+| 512  | hybrid        | 0.202 | 0.873 | 0.747 | 0.772 |
+| 512  | hybrid+rerank | 0.207 | 0.904 | 0.820 | 0.826 |
+| 1024 | dense         | 0.178 | 0.777 | 0.662 | 0.684 |
+| 1024 | hybrid        | 0.198 | 0.880 | 0.749 | 0.766 |
+| **1024** | **hybrid+rerank** | **0.210** | **0.922** | **0.836** | **0.846** |
 
 **Findings**
 
 - **Hybrid + reranking wins at every chunk size.** Compared with dense search, recall@5
-  rises by 0.14–0.17 and MRR@5 by 0.14–0.20. Dense search misses the correct page for
-  about 1 question in 4 to 5; the full pipeline misses it for about 1 in 12. This is why
-  hybrid + reranking is the default.
+  rises by 0.12–0.15 and MRR@5 by 0.15–0.17. Dense search finds no labelled page for
+  about 1 question in 5; the full pipeline for about 1 in 20. This is why hybrid +
+  reranking is the default.
 - **BM25 and the reranker each contribute.** Adding BM25 to dense lifts recall by
-  0.07–0.13. The reranker then mainly improves ordering: MRR rises by 0.10–0.12 over
+  0.06–0.10. The reranker then mainly improves ordering: MRR rises by 0.07–0.10 over
   hybrid, which puts the right page at rank 1 noticeably more often.
-- **Chunk size matters little once the reranker is on.** 256 has the best recall (0.940)
-  and 1024 has the best MRR (0.843). The recall gap is 2 questions, which is within noise
-  (see caveats). 1024 stays the default: it ranks the answer highest, and the earlier
-  47-question run also favoured it.
+- **Chunk size matters little once the reranker is on.** 256 has the best recall (0.934)
+  and 1024 has the best MRR (0.836). The recall gap is 1 question, which is within noise
+  (see caveats). 1024 stays the default: it ranks the answer highest.
 - **NDCG@5 confirms the ranking.** It tracks MRR closely, since most questions need one
   page. Where it adds information is on multi-section questions: hybrid + reranking
-  reaches 0.54–0.65 there, against 0.32–0.39 for dense search, but still far below its
-  0.86–0.88 on single-section questions.
+  reaches 0.54–0.63 there, against 0.36–0.45 for dense search, but still far below its
+  0.85–0.87 on single-section questions.
 
-An earlier 47-question version of this testset, run before boilerplate removal, gave the
-same ranking of setups (hybrid+rerank at 1024: recall@5 0.947, MRR@5 0.824).
+**Effect of the chunker fix.** These numbers come from the boundary-aware chunker, which
+splits at paragraph, line, sentence and word boundaries. The earlier fixed-width chunker
+cut about three quarters of chunks mid-word. Replacing it changed the scores only
+slightly: hybrid+rerank at 1024 went from recall@5 0.916 / MRR@5 0.843 to 0.922 / 0.836,
+and every setup kept its rank. An earlier 47-question version of the testset, run before
+boilerplate removal, also gave the same ranking.
 
 ## Breakdowns
 
@@ -142,37 +140,41 @@ Recall@5 / MRR@5 at chunk size 1024 (all sizes are in `*_breakdown.csv`):
 | group (n) | dense | hybrid | hybrid+rerank |
 |---|---|---|---|
 | *question type* | | | |
-| lookup (55)     | 0.745 / 0.602 | 0.873 / 0.701 | **0.909 / 0.830** |
-| paraphrase (18) | 0.806 / 0.682 | 0.944 / 0.814 | **0.944 / 0.889** |
-| acronym (10)    | 0.900 / 0.808 | 0.900 / 0.833 | **0.900 / 0.833** |
+| lookup (55)     | 0.727 / 0.610 | 0.855 / 0.693 | 0.918 / 0.829 |
+| paraphrase (18) | 0.861 / 0.780 | 0.944 / 0.889 | 0.944 / 0.861 |
+| acronym (10)    | 0.900 / 0.742 | 0.900 / 0.803 | 0.900 / 0.825 |
 | *modality* | | | |
-| text (53)       | 0.783 / 0.663 | 0.925 / 0.774 | **0.943 / 0.854** |
-| table (15)      | 0.767 / 0.532 | 0.833 / 0.647 | **0.900 / 0.900** |
-| formula (11)    | 0.682 / 0.582 | 0.773 / 0.621 | **0.773 / 0.705** |
-| diagram (4)     | 1.000 / 1.000 | 1.000 / 1.000 | 1.000 / 0.875 |
+| text (53)       | 0.811 / 0.685 | 0.906 / 0.772 | 0.953 / 0.852 |
+| table (15)      | 0.767 / 0.578 | 0.900 / 0.710 | 0.900 / 0.900 |
+| formula (11)    | 0.545 / 0.545 | 0.682 / 0.598 | 0.773 / 0.700 |
+| diagram (4)     | 1.000 / 1.000 | 1.000 / 1.000 | 1.000 / 0.750 |
 | *scope* | | | |
-| single-section (75) | 0.813 / 0.665 | 0.933 / 0.741 | **0.947 / 0.850** |
-| multi-section (8)   | 0.438 / 0.450 | 0.500 / 0.750 | **0.625 / 0.781** |
+| single-section (75) | 0.813 / 0.684 | 0.920 / 0.748 | 0.947 / 0.842 |
+| multi-section (8)   | 0.438 / 0.456 | 0.500 / 0.750 | 0.688 / 0.775 |
 
 - **Paraphrased questions are not harder.** Hybrid + reranking reaches recall 0.94–1.0
-  on them at every chunk size. The gain does not depend on reusing the documents'
-  wording.
-- **Tables gain most from reranking.** MRR on table questions rises from 0.53 (dense) to
-  0.90. Flattened table text embeds poorly, but the cross-encoder reads it well enough to
-  rank it first.
+  on them at every chunk size, so the gain does not depend on reusing the documents'
+  wording. The reranker doesn't improve their ranking, though: at 512 and 1024, hybrid
+  without it has the higher MRR.
+- **Tables gain most from reranking.** At 1024, MRR on table questions rises from 0.58
+  (dense) to 0.90. Flattened table text embeds poorly (and long tables are truncated by
+  the embedder), but the cross-encoder reads it well enough to rank it first.
 - **Formulas are the weakest modality, and they depend on chunk size.** At 256, hybrid +
-  reranking finds every formula page (recall 1.0). At 1024 it finds 0.77. A formula is a
-  short line among symbol definitions, so a large chunk dilutes it. Two formula questions
-  (the COP installation score and the VRU correction factor) are found at 256 but missed
-  at 1024.
+  reranking finds 10 of 11 formula pages (recall 0.955). At 512 and 1024 it finds 0.77.
+  Two formula questions (the COP installation score and the VRU correction factor) are
+  found at 256 but missed at the larger sizes, with either chunker. So mid-word cuts were
+  not the cause; more likely a formula is a short line among symbol definitions, and a
+  large chunk dilutes it.
 - **Multi-section questions are the clear gap.** Hybrid + reranking retrieves every
-  required section for only 2–4 of the 8 questions. For the rest it finds one of two
-  sections, for recall 0.63–0.75. Top-k retrieval of a single question cannot cover two
-  distant sections. This calls for query decomposition: one retrieval per sub-question.
-- **Acronym and code questions don't benefit from the reranker.** At chunk size 512,
-  their recall drops from 0.900 (hybrid) to 0.800 (hybrid+rerank). The MS MARCO
-  cross-encoder was trained on web search, and it pushes down chunks that define scenario
-  codes like `CPNCO-50`. A reranker fine-tuned on this domain would help here.
+  required section for only 2–3 of the 8 questions. For most of the rest it finds one of
+  two sections, for recall 0.56–0.69. Top-k retrieval of a single question cannot cover
+  two distant sections. This calls for query decomposition: one retrieval per
+  sub-question.
+- **Acronym and code questions gain nothing from hybrid search or reranking.** Every
+  setup reaches recall 0.900 at every chunk size; the shortfall is two multi-section
+  questions that find one of their two sections. Reranking doesn't rank them higher
+  either: at 256, dense search has the best MRR (0.92 against 0.83). The MS MARCO
+  cross-encoder was trained on web search, not on scenario codes like `CPNCO-50`.
 - **Diagram questions are too few (4) to compare.** All four are found by every setup.
 - **Missed by every setup at every chunk size:** the Lane Support Systems score split (a
   table, which points to table extraction on that page) and the acceleration filter in
@@ -182,12 +184,12 @@ Recall@5 / MRR@5 at chunk size 1024 (all sizes are in `*_breakdown.csv`):
 
 - One question is worth about 0.012 overall recall, but 0.09–0.25 within a small group
   (acronym, formula, diagram, multi-section). The gap between dense and hybrid+rerank
-  (11–14 questions) is solid. Differences of a few hundredths between chunk sizes, or
+  (10–12 questions) is solid. Differences of a few hundredths between chunk sizes, or
   within small groups, are noise.
 - The questions were written from the PDF text, not collected from real users.
-- The results come from a single run on CPU. The pipeline is deterministic: a repeat run
-  reproduced every number. The reranker adds about 200–400 ms per query, which is small
-  next to local LLM generation.
+- The results come from a single run on CPU. The pipeline is deterministic: an earlier
+  repeat run reproduced every number. The reranker adds about 200–400 ms per query,
+  which is small next to local LLM generation.
 
 ## Citation accuracy
 
