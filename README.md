@@ -140,7 +140,7 @@ startup with a validation error.
 |---|---|
 | [Architecture](docs/architecture.md) | Pipeline stages, ingestion details, key modules |
 | [API & Docker](docs/api.md) | Running with Docker, endpoints, error responses |
-| [Evaluation](docs/evaluation.md) | Euro NCAP testset, metrics, full results and breakdowns, citation accuracy, RAGAS |
+| [Evaluation](docs/evaluation.md) | Euro NCAP testset, metrics, full results and breakdowns, citation accuracy, answer correctness, RAGAS |
 | [Experiments](docs/experiments.md) | Boilerplate-removal ablation, spoken questions with Whisper |
 | [Troubleshooting](docs/troubleshooting.md) | LM Studio broken-model state, integrated-GPU crashes |
 | [Design & Roadmap](docs/design.md) | Design choices, limitations, future work |

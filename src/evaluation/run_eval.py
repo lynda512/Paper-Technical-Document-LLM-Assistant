@@ -4,13 +4,14 @@ run_eval.py - sweep chunk size x retriever, save one results table.
 Usage:
     python -m src.evaluation.run_eval --testset testset.json --k 5
     python -m src.evaluation.run_eval --testset testset.json --k 5 --with-citations    # answers with the local LLM, scores cited pages
+    python -m src.evaluation.run_eval --testset testset.json --k 5 --with-correctness  # also grades answers against ground_truth
     python -m src.evaluation.run_eval --testset testset.json --k 5 --with-generation   # adds Ragas (costs API calls)
 
 testset.json format (one entry per question):
 [
   {
     "question": "What optimizer does the paper use?",
-    "ground_truth": "AdamW with lr 3e-4",            # optional, for your own checks
+    "ground_truth": "AdamW with lr 3e-4",            # reference answer for --with-correctness
     "sources": [{"doc": "paper_a.pdf", "pages": [4, 5]}]
   }
 ]
@@ -36,6 +37,7 @@ if str(_PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(_PROJECT_ROOT))
 
 from src.evaluation.citations import citation_accuracy, parse_citations
+from src.evaluation.correctness import CorrectnessJudge, summarize_correctness
 from src.evaluation.retrieval_metrics import hit_at_k, ndcg_at_k, precision_at_k, recall_at_k, rr_at_k
 from src.ingestion.pdf_loader import load_pdf_pages
 from src.preprocessing.chunker import RecursiveChunker
@@ -172,7 +174,8 @@ def summarize_by(per_question: pd.DataFrame, column: str, k: int) -> pd.DataFram
     Shows whether a setup's gain holds across question types or answer modalities
     (e.g. paraphrases, where keyword search has less to match) or comes from one alone.
     """
-    metrics = [m for m in (f"precision@{k}", f"recall@{k}", f"mrr@{k}", f"ndcg@{k}", "citation_accuracy")
+    metrics = [m for m in (f"precision@{k}", f"recall@{k}", f"mrr@{k}", f"ndcg@{k}", "citation_accuracy",
+                           "correctness")
                if m in per_question.columns]
     keys = ["chunk_size", "retriever"]
     groups = [per_question.groupby(keys + [column], sort=False), per_question.groupby(keys, sort=False)]
@@ -217,10 +220,13 @@ def summarize_citations(scored) -> dict:
 
 
 def run_config(testset, chunk_size, retriever_type, k, with_generation, evaluator, papers_dir, store_dir,
-               with_citations=False):
-    """Returns (summary row, per-question records) for one chunk size x retriever setup."""
+               with_citations=False, judge=None):
+    """
+    Returns (summary row, per-question records) for one chunk size x retriever setup.
+    With a `judge` (CorrectnessJudge), every answer is also graded against ground_truth.
+    """
     pipe = build_pipeline(chunk_size, retriever_type, papers_dir, store_dir, testset_docs(testset))
-    scored = []
+    scored, graded = [], []
     consecutive_errors = 0
     stopped_early = None
     p, r, rr, ndcg = [], [], [], []
@@ -254,16 +260,21 @@ def run_config(testset, chunk_size, retriever_type, k, with_generation, evaluato
             f"ndcg@{k}": ndcg[-1],
         })
 
-        if with_generation or with_citations:
+        if with_generation or with_citations or judge is not None:
             response = pipe.answer(ex["question"], chunks)
             scored.append(score_answer(response, gt, chunks))
             records[-1].update(scored[-1])
-            consecutive_errors = consecutive_errors + 1 if scored[-1]["llm_error"] else 0
+            failed, failure = scored[-1]["llm_error"], response.get("answer", "")
+            if judge is not None and not failed and ex.get("ground_truth"):
+                graded.append(judge.grade(ex["question"], ex["ground_truth"], response["answer"]))
+                records[-1].update(graded[-1])
+                failed, failure = graded[-1]["judge_error"], graded[-1]["judge_reason"]
+            consecutive_errors = consecutive_errors + 1 if failed else 0
             if consecutive_errors >= MAX_CONSECUTIVE_LLM_ERRORS:
                 # Keep what was answered so far; main() saves it and stops the sweep.
                 stopped_early = (
                     f"the LLM failed {consecutive_errors} questions in a row "
-                    f"(last at {ex.get('id', ex['question'])!r}). {response.get('answer', '')}"
+                    f"(last at {ex.get('id', ex['question'])!r}). {failure}"
                 )
                 break
             questions.append(ex["question"])
@@ -281,6 +292,8 @@ def run_config(testset, chunk_size, retriever_type, k, with_generation, evaluato
     }
     if scored:
         row.update(summarize_citations(scored))
+    if graded:
+        row.update(summarize_correctness(graded))
     if stopped_early:
         row["stopped_early"] = stopped_early
     elif with_generation:
@@ -299,6 +312,12 @@ def main():
                     help="Generate answers and score them with Ragas (needs OPENAI_API_KEY); implies citations")
     ap.add_argument("--with-citations", action="store_true",
                     help="Generate answers with the configured LLM and score the pages they cite")
+    ap.add_argument("--with-correctness", action="store_true",
+                    help="Also grade each answer against the testset's ground_truth with an LLM judge; "
+                         "implies citations")
+    ap.add_argument("--judge-model", default=None,
+                    help="Model the judge uses on the same LLM server (default: LLM_MODEL_NAME). "
+                         "A different model than the one answering avoids grading its own answers")
     ap.add_argument("--chunk-sizes", nargs="+", type=int, default=CHUNK_SIZES,
                     help="Chunk sizes to sweep (default: %(default)s)")
     ap.add_argument("--out", default="results.csv")
@@ -315,6 +334,13 @@ def main():
     if args.with_generation:
         from src.evaluation.generation_metric import RagasEvaluator
         evaluator = RagasEvaluator()
+    judge = None
+    if args.with_correctness:
+        from src.llm.client import LLMClient
+        s = get_settings()
+        judge = CorrectnessJudge(LLMClient(args.judge_model or s.llm_model_name, base_url=s.llm_base_url,
+                                           api_key=s.llm_api_key.get_secret_value(),
+                                           auto_reload=s.llm_auto_reload, timeout=s.llm_timeout))
     papers_dir = Path(args.papers_dir)
     store_dir = Path(args.store_dir)
 
@@ -323,7 +349,7 @@ def main():
         for rt in args.retrievers:
             print(f"Running chunk_size={cs}, retriever={rt} ...")
             row, recs = run_config(testset, cs, rt, args.k, args.with_generation, evaluator, papers_dir,
-                                   store_dir, with_citations=args.with_citations)
+                                   store_dir, with_citations=args.with_citations, judge=judge)
             rows.append(row)
             records.extend(recs)
             if row.get("stopped_early"):
@@ -349,7 +375,8 @@ def main():
         breakdown.to_csv(breakdown_path, index=False)
         saved.append(breakdown_path)
         for name, part in breakdown.groupby("breakdown", sort=False):
-            for metric in (f"recall@{args.k}", f"mrr@{args.k}", f"ndcg@{args.k}", "citation_accuracy"):
+            for metric in (f"recall@{args.k}", f"mrr@{args.k}", f"ndcg@{args.k}", "citation_accuracy",
+                           "correctness"):
                 if metric not in part.columns:
                     continue
                 print(f"\n{metric} by {name}:")

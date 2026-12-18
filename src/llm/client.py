@@ -70,9 +70,10 @@ class LLMClient:
         """
         Sends RAG context to the LLM.
         Always returns {"answer", "status"} (status: success | error | model_error), so the
-        UI and API can show a failure instead of crashing.
+        UI and API can show a failure instead of crashing. An empty `system` sends no system
+        message, for models whose chat template rejects that role (e.g. Mistral 7B Instruct).
         """
-        formatted_messages = [{"role": "system", "content": system}] + messages
+        formatted_messages = ([{"role": "system", "content": system}] if system else []) + messages
 
         try:
             return {"answer": self._complete(formatted_messages), "status": SUCCESS}

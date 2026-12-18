@@ -44,12 +44,12 @@
   results; today only 2–4 of 8 such questions get every required section into the top 5.
 - Stop embeddings from truncating long text chunks at chunk size 1024: count chunk size
   in tokens, or use an embedder with a longer input limit.
-- Score answers for correctness against `ground_truth` (e.g. with an LLM judge) and add
-  unanswerable questions to test the "not enough information" refusal.
+- Add unanswerable questions to the testset to test the "not enough information"
+  refusal; answer correctness so far only covers answerable ones.
 - Investigate the Lane Support Systems table and the AEB acceleration-filter page that no
   retriever finds, and grow the testset with questions written by real users.
-- Run the citation-accuracy evaluation (`--with-citations`) across setups with the local
-  LLM, and the RAGAS faithfulness/answer-relevancy sweep (`--with-generation`) once an
+- Run the citation-accuracy and answer-correctness evaluation (`--with-correctness`)
+  across setups with the local LLM, and the RAGAS faithfulness/answer-relevancy sweep (`--with-generation`) once an
   OpenAI API budget for the GPT-4o-mini judge is available.
 - Implement confidence scoring (e.g. based on similarity or reranker scores) and display it
   alongside answers.

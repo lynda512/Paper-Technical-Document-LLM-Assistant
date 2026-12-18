@@ -156,3 +156,16 @@ def test_reload_model_needs_local_server_and_lms(monkeypatch, base_url, lms):
     with patch("src.llm.client.subprocess.run") as run:
         assert llm.reload_model() is False
     run.assert_not_called()
+
+
+def test_chat_sends_no_system_message_when_system_is_empty():
+    # Some chat templates (Mistral 7B Instruct) reject the system role outright.
+    with patch("src.llm.client.openai.OpenAI") as mock_openai_cls:
+        mock_client = MagicMock()
+        mock_client.chat.completions.create.return_value.choices[0].message.content = "ok"
+        mock_openai_cls.return_value = mock_client
+
+        LLMClient().chat(system="", messages=[{"role": "user", "content": "hi"}])
+
+    sent = mock_client.chat.completions.create.call_args.kwargs["messages"]
+    assert sent == [{"role": "user", "content": "hi"}]

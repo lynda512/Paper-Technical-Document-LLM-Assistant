@@ -24,9 +24,10 @@ loaded, but every chat request returns HTTP 400 until the model is reloaded.
   itself and retries the question once. In testing, recovery took about a minute.
   It needs LM Studio's `lms` CLI (on `PATH` or in `~/.lmstudio/bin`) and an
   `LLM_BASE_URL` on `localhost`. Inside Docker, the CLI isn't available, so reload by hand.
-- **Long eval runs** (`--with-citations`, `--with-generation`) stop after 3 consecutive LLM
-  failures, rather than failing every remaining question. The questions answered so far
-  are still saved, and the run exits with an error that says the results are partial.
+- **Long eval runs** (`--with-citations`, `--with-correctness`, `--with-generation`) stop
+  after 3 consecutive LLM failures, rather than failing every remaining question. The
+  questions answered so far are still saved, and the run exits with an error that says
+  the results are partial.
 
 ## Integrated GPUs crash more often
 

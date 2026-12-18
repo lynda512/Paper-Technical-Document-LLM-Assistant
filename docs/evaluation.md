@@ -236,6 +236,78 @@ per question on a laptop, so restrict the sweep to one setup as above. A run sto
 
 *Results: not yet run on the 83-question testset.*
 
+## Answer correctness
+
+Citation accuracy checks where an answer points, not what it says. `--with-correctness`
+grades each answer against the question's `ground_truth` with an LLM judge
+(`src/evaluation/correctness.py`). It implies `--with-citations`, so one run gives both:
+
+```
+python -m src.evaluation.run_eval --testset data/testset_euroncap.json --k 5 \
+  --chunk-sizes 1024 --retrievers hybrid+rerank --with-correctness
+```
+
+The judge sees the question, the reference answer and the generated answer with its
+citation labels removed, and replies with one verdict:
+
+| verdict | score | meaning |
+|---|---|---|
+| `correct` | 1 | every fact in the reference (numbers, units, thresholds, names) is stated, with nothing contradicting it |
+| `partial` | 0.5 | some of the reference's facts are stated, or they are stated alongside a wrong one |
+| `incorrect` | 0 | the answer contradicts the reference or misses its point |
+| `refused` | 0 | the answer says the passages lack the information; detected by pattern, without calling the judge |
+
+The summary row reports `correctness` (mean score), `correct_share`, `partial_share`,
+`refused_share` and `judge_errors`. Per question, `*_per_question.csv` adds the
+`verdict` and the judge's one-sentence `judge_reason`, so grades can be spot-checked.
+`correctness` also appears in `*_breakdown.csv` by question type, modality and scope.
+
+- **A refusal counts as a miss.** Every testset question is answerable from the
+  documents, so "not enough information" means retrieval or the model failed.
+  `refused_share` shows how often that happens, separately from wrong answers.
+- **Judge failures are not scored.** A server error or an unreadable reply is counted
+  in `judge_errors` and left out of the mean. Like answer failures, 3 in a row stop the
+  run and keep the partial results.
+- **Choose the judge model.** By default the judge is the answering model
+  (`LLM_MODEL_NAME`), which then grades its own answers. `--judge-model` picks another
+  model on the same server, e.g. `--judge-model mistralai/mistral-7b-instruct-v0.3`. A
+  small local judge is not a reliable grader: spot-check `judge_reason` for a sample of
+  questions before trusting the numbers. On three hand-written answers, Llama 3 8B gave
+  the expected verdict each time; Mistral 7B graded the partial one as incorrect.
+
+### Grading in a second pass
+
+With a separate judge model, `--with-correctness` keeps two models in use at once. On a
+laptop with an integrated GPU, two 7–8B models loaded together in LM Studio broke the
+answering model's state. Answer and grade in two passes instead, with one model loaded
+at a time:
+
+```
+# 1. Only the answering model loaded: generate and save the answers
+python -m src.evaluation.run_eval --testset data/testset_euroncap.json --k 5 \
+  --chunk-sizes 1024 --retrievers hybrid+rerank --with-citations --out answers.csv
+
+# 2. Unload it, load the judge, and grade the saved answers
+lms unload meta-llama-3-8b-instruct
+lms load mistralai/mistral-7b-instruct-v0.3
+python -m src.evaluation.grade_answers answers_per_question.csv \
+  --testset data/testset_euroncap.json --judge-model mistralai/mistral-7b-instruct-v0.3
+```
+
+`src/evaluation/grade_answers.py` looks up each question's `ground_truth` in the testset
+by `id` and writes `answers_per_question_graded.csv` (the input plus `verdict`,
+`correctness`, `judge_reason`, `judge_error`) and `answers_per_question_graded_summary.csv`
+(correctness per setup, overall and by question type, modality and scope). It saves after
+every answer: if the judge crashes, run the same command again, and it continues where it
+stopped, regrading only answers that have no verdict yet. Answers the LLM failed to
+produce in step 1 are skipped.
+
+- **Judge instructions go in the user message.** Some models' chat templates reject
+  system messages (Mistral 7B Instruct: "Only user and assistant roles are supported"),
+  so the judge sends no system message and works with any chat model.
+
+*Results: not yet run on the 83-question testset.*
+
 ## Generation quality (RAGAS)
 
 `--with-generation` additionally scores faithfulness and answer relevancy via

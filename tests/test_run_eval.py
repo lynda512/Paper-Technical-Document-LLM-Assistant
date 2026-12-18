@@ -140,3 +140,44 @@ def test_load_pages_fails_on_missing_testset_pdf(tmp_path):
     from src.evaluation.run_eval import load_pages
     with pytest.raises(FileNotFoundError, match="missing.pdf"):
         load_pages(tmp_path, ("missing.pdf",))
+
+
+class _FakeJudge:
+    def __init__(self, verdicts):
+        self.verdicts = list(verdicts)
+
+    def grade(self, question, reference, answer):
+        v = self.verdicts.pop(0)
+        if v is None:
+            return {"verdict": None, "correctness": float("nan"), "judge_reason": "judge down", "judge_error": True}
+        score = {"correct": 1.0, "partial": 0.5, "incorrect": 0.0, "refused": 0.0}[v]
+        return {"verdict": v, "correctness": score, "judge_reason": "", "judge_error": False}
+
+
+def _cases(n, ground_truth="40 km/h"):
+    return [{"id": f"ncap-{i:03d}", "question": "q?", "ground_truth": ground_truth,
+             "sources": [{"doc": "a.pdf", "pages": [5]}]} for i in range(1, n + 1)]
+
+
+def test_run_config_grades_answers_for_correctness(monkeypatch):
+    monkeypatch.setattr(run_eval, "build_pipeline", lambda *a: _FakePipe())
+    judge = _FakeJudge(["correct", "partial", "refused", None])
+
+    row, records = run_eval.run_config(_cases(4), 256, "dense", 3, False, None, None, None, judge=judge)
+
+    assert row["correctness"] == pytest.approx(0.5)  # (1 + 0.5 + 0) / 3; the judge error is left out
+    assert row["correct_share"] == pytest.approx(1 / 3)
+    assert row["refused_share"] == pytest.approx(1 / 3)
+    assert row["judge_errors"] == 1
+    assert [r["verdict"] for r in records] == ["correct", "partial", "refused", None]
+    assert row["cited_share"] == 1.0  # a judge implies answers, so citations are scored too
+
+
+def test_run_config_stops_after_consecutive_judge_errors(monkeypatch):
+    monkeypatch.setattr(run_eval, "build_pipeline", lambda *a: _FakePipe())
+
+    row, records = run_eval.run_config(_cases(10), 256, "dense", 3, False, None, None, None,
+                                       judge=_FakeJudge([None] * 10))
+
+    assert len(records) == run_eval.MAX_CONSECUTIVE_LLM_ERRORS
+    assert "judge down" in row["stopped_early"]
