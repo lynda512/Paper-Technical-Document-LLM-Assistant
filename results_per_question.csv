@@ -83,7 +83,7 @@ chunk_size,retriever,question_type,modality,scope,id,question,precision@5,recall
 256,dense,lookup,text,multi-section,ncap-082,"How many child restraints must the manufacturer recommend, and how many points does the OEM recommended CRS fitment score carry?",0.0,0.0,0.0,0.0
 256,dense,paraphrase,text,multi-section,ncap-083,"What subsystem impact score is needed for AEB/LSS VRU points, and how many points are available in total for passive VRU protection?",0.4,1.0,1.0,0.85
 256,hybrid,lookup,text,single-section,ncap-001,What weight does Adult Occupant Protection carry in the Euro NCAP overall rating for 2020-2024?,0.2,1.0,0.5,0.631
-256,hybrid,lookup,table,single-section,ncap-002,"In 2023-2024, what minimum Pedestrian (VRU) box score is needed for a 5-star rating?",0.2,1.0,0.5,0.631
+256,hybrid,lookup,table,single-section,ncap-002,"In 2023-2024, what minimum Pedestrian (VRU) box score is needed for a 5-star rating?",0.2,1.0,1.0,1.0
 256,hybrid,lookup,table,single-section,ncap-003,"For 2020-2022, what is the minimum Safety Assist score for a 4-star rating?",0.0,0.0,0.0,0.0
 256,hybrid,paraphrase,text,single-section,ncap-004,What happens to a car's star rating if it has a red critical body region?,0.2,1.0,1.0,1.0
 256,hybrid,lookup,table,single-section,ncap-005,Which body regions are critical in the side pole full scale test?,0.2,1.0,1.0,1.0
@@ -103,7 +103,7 @@ chunk_size,retriever,question_type,modality,scope,id,question,precision@5,recall
 256,hybrid,paraphrase,text,single-section,ncap-019,What maximum driver steering torque to override the system allows ELK points without a Driver Intention Monitoring system?,0.2,1.0,0.5,0.631
 256,hybrid,lookup,table,single-section,ncap-020,What is the maximum total Lane Support Systems score and how is it split?,0.0,0.0,0.0,0.0
 256,hybrid,paraphrase,text,single-section,ncap-021,What stability control requirement must a vehicle meet to score Lane Support Systems points?,0.2,1.0,1.0,1.0
-256,hybrid,lookup,table,single-section,ncap-022,What verdict does an AEB Car-to-Car total score of 5 points receive?,0.2,1.0,0.2,0.387
+256,hybrid,lookup,table,single-section,ncap-022,What verdict does an AEB Car-to-Car total score of 5 points receive?,0.2,1.0,0.25,0.431
 256,hybrid,lookup,text,single-section,ncap-023,"In the Safety Assist protocol, how is the Peak Braking Coefficient measured?",0.2,1.0,1.0,1.0
 256,hybrid,lookup,text,single-section,ncap-024,How many points are available for the headform test zone in VRU protection?,0.0,0.0,0.0,0.0
 256,hybrid,lookup,text,single-section,ncap-025,How many points are available in total for passive VRU (pedestrian and cyclist impact) protection?,0.2,1.0,1.0,1.0
@@ -111,7 +111,7 @@ chunk_size,retriever,question_type,modality,scope,id,question,precision@5,recall
 256,hybrid,lookup,text,single-section,ncap-027,What tolerance is applied to the HIC value of headform verification tests?,0.2,1.0,1.0,1.0
 256,hybrid,paraphrase,text,single-section,ncap-028,What minimum subsystem impact score must a car reach to be eligible for AEB/LSS VRU points?,0.2,1.0,1.0,1.0
 256,hybrid,paraphrase,text,single-section,ncap-029,How slow a walking pedestrian must the AEB Pedestrian system be able to detect?,0.2,1.0,1.0,1.0
-256,hybrid,acronym,text,single-section,ncap-030,What does the CPNCO-50 scenario describe?,0.2,1.0,1.0,1.0
+256,hybrid,acronym,text,single-section,ncap-030,What does the CPNCO-50 scenario describe?,0.2,1.0,0.5,0.631
 256,hybrid,lookup,text,single-section,ncap-031,"In reverse AEB pedestrian tests, when may the brakes be released if a rear-view camera is standard?",0.2,1.0,1.0,1.0
 256,hybrid,acronym,text,single-section,ncap-032,"According to the VRU assessment protocol, which standard specifies the adult pedestrian target EPTa?",0.2,1.0,0.333,0.5
 256,hybrid,paraphrase,text,single-section,ncap-033,Which dummies are used for the dynamic child occupant protection tests?,0.2,1.0,0.5,0.631
@@ -130,15 +130,15 @@ chunk_size,retriever,question_type,modality,scope,id,question,precision@5,recall
 256,hybrid,lookup,text,single-section,ncap-046,What minimum ambient illumination is required for daytime AEB VRU tests?,0.2,1.0,1.0,1.0
 256,hybrid,lookup,text,single-section,ncap-047,What is the maximum allowed wind speed during AEB/LSS VRU tests?,0.2,1.0,1.0,1.0
 256,hybrid,lookup,formula,single-section,ncap-048,"In the AEB Car-to-Car total score formula, what weights are applied to the CCCscp AEB score and to the HMI score?",0.2,1.0,1.0,1.0
-256,hybrid,paraphrase,formula,single-section,ncap-049,How is the installation score of an individual child restraint system calculated in the COP protocol?,0.2,1.0,0.25,0.431
+256,hybrid,paraphrase,formula,single-section,ncap-049,How is the installation score of an individual child restraint system calculated in the COP protocol?,0.2,1.0,0.2,0.387
 256,hybrid,lookup,formula,single-section,ncap-050,"When validating a far side sled pulse, how is the velocity difference DV defined and over what time window is it checked?",0.2,1.0,1.0,1.0
 256,hybrid,paraphrase,formula,single-section,ncap-051,How is the brake pedal force F4 corrected when the achieved mean deceleration is not about -4 m/s2?,0.4,1.0,1.0,1.0
 256,hybrid,lookup,formula,single-section,ncap-052,What average illuminance must the VUT path have in night-time CPNA and CPNCO tests?,0.2,1.0,1.0,1.0
 256,hybrid,lookup,formula,single-section,ncap-053,What length must the nearside control line Cn of the street lamps have in night-time pedestrian tests?,0.2,1.0,1.0,1.0
 256,hybrid,lookup,formula,single-section,ncap-054,"In the VRU headform worked example, how is the correction factor calculated and what is its value?",0.0,0.0,0.0,0.0
 256,hybrid,lookup,formula,single-section,ncap-055,How is the lateral path error defined in the AEB Car-to-Car test protocol?,0.2,1.0,0.5,0.631
-256,hybrid,lookup,formula,single-section,ncap-056,How is the lateral offset d calculated for the AEB motorcyclist oncoming and overtaking test paths?,0.4,1.0,0.333,0.5
-256,hybrid,lookup,table,single-section,ncap-057,"How many points are available for the fitment of Universal, Semi-universal and OEM recommended child restraints?",0.2,1.0,0.333,0.5
+256,hybrid,lookup,formula,single-section,ncap-056,How is the lateral offset d calculated for the AEB motorcyclist oncoming and overtaking test paths?,0.4,1.0,0.5,0.631
+256,hybrid,lookup,table,single-section,ncap-057,"How many points are available for the fitment of Universal, Semi-universal and OEM recommended child restraints?",0.0,0.0,0.0,0.0
 256,hybrid,lookup,table,single-section,ncap-058,"In the motorcycle oncoming test at 72 km/h, what heading angle and d1 value are used for a lateral velocity of 0.4 m/s?",0.2,1.0,1.0,1.0
 256,hybrid,lookup,table,single-section,ncap-059,What head resultant acceleration limits apply to the Q3 dummy in the frontal impact when there is head contact?,0.2,1.0,0.333,0.5
 256,hybrid,lookup,table,single-section,ncap-060,What upper neck tension limits apply to the Q3 dummy in the COP frontal impact assessment?,0.2,1.0,0.5,0.631
@@ -249,7 +249,7 @@ chunk_size,retriever,question_type,modality,scope,id,question,precision@5,recall
 256,hybrid+rerank,lookup,text,multi-section,ncap-082,"How many child restraints must the manufacturer recommend, and how many points does the OEM recommended CRS fitment score carry?",0.2,0.5,1.0,0.613
 256,hybrid+rerank,paraphrase,text,multi-section,ncap-083,"What subsystem impact score is needed for AEB/LSS VRU points, and how many points are available in total for passive VRU protection?",0.4,1.0,0.5,0.651
 512,dense,lookup,text,single-section,ncap-001,What weight does Adult Occupant Protection carry in the Euro NCAP overall rating for 2020-2024?,0.0,0.0,0.0,0.0
-512,dense,lookup,table,single-section,ncap-002,"In 2023-2024, what minimum Pedestrian (VRU) box score is needed for a 5-star rating?",0.2,1.0,0.25,0.431
+512,dense,lookup,table,single-section,ncap-002,"In 2023-2024, what minimum Pedestrian (VRU) box score is needed for a 5-star rating?",0.2,1.0,0.333,0.5
 512,dense,lookup,table,single-section,ncap-003,"For 2020-2022, what is the minimum Safety Assist score for a 4-star rating?",0.0,0.0,0.0,0.0
 512,dense,paraphrase,text,single-section,ncap-004,What happens to a car's star rating if it has a red critical body region?,0.2,1.0,1.0,1.0
 512,dense,lookup,table,single-section,ncap-005,Which body regions are critical in the side pole full scale test?,0.2,1.0,1.0,1.0
@@ -320,7 +320,7 @@ chunk_size,retriever,question_type,modality,scope,id,question,precision@5,recall
 512,dense,lookup,text,single-section,ncap-070,How many points remain achievable in a COP dynamic test when the dummy's head contacts the vehicle?,0.2,1.0,1.0,1.0
 512,dense,lookup,text,single-section,ncap-071,At what temperature must the WorldSID dummy be stabilised for far side tests?,0.2,1.0,1.0,1.0
 512,dense,acronym,text,single-section,ncap-072,Which ISO standard must the far side WorldSID dummy conform to?,0.2,1.0,1.0,1.0
-512,dense,lookup,text,single-section,ncap-073,"In the AEB Car-to-Car protocol, when does T0 start for scenarios involving steering?",0.2,1.0,0.333,0.5
+512,dense,lookup,text,single-section,ncap-073,"In the AEB Car-to-Car protocol, when does T0 start for scenarios involving steering?",0.2,1.0,1.0,1.0
 512,dense,lookup,text,single-section,ncap-074,How many system check runs may be performed before AEB Car-to-Car testing begins?,0.2,1.0,0.333,0.5
 512,dense,acronym,text,single-section,ncap-075,For which car-to-car scenarios are verification tests conducted at all test points?,0.2,1.0,0.25,0.431
 512,dense,lookup,table,multi-section,ncap-076,"What weight does Safety Assist carry in the overall rating, and what is the maximum Lane Support Systems score within Safety Assist?",0.0,0.0,0.0,0.0
@@ -333,7 +333,7 @@ chunk_size,retriever,question_type,modality,scope,id,question,precision@5,recall
 512,dense,paraphrase,text,multi-section,ncap-083,"What subsystem impact score is needed for AEB/LSS VRU points, and how many points are available in total for passive VRU protection?",0.2,0.5,0.5,0.387
 512,hybrid,lookup,text,single-section,ncap-001,What weight does Adult Occupant Protection carry in the Euro NCAP overall rating for 2020-2024?,0.2,1.0,0.25,0.431
 512,hybrid,lookup,table,single-section,ncap-002,"In 2023-2024, what minimum Pedestrian (VRU) box score is needed for a 5-star rating?",0.2,1.0,1.0,1.0
-512,hybrid,lookup,table,single-section,ncap-003,"For 2020-2022, what is the minimum Safety Assist score for a 4-star rating?",0.0,0.0,0.0,0.0
+512,hybrid,lookup,table,single-section,ncap-003,"For 2020-2022, what is the minimum Safety Assist score for a 4-star rating?",0.2,1.0,0.2,0.387
 512,hybrid,paraphrase,text,single-section,ncap-004,What happens to a car's star rating if it has a red critical body region?,0.2,1.0,1.0,1.0
 512,hybrid,lookup,table,single-section,ncap-005,Which body regions are critical in the side pole full scale test?,0.2,1.0,1.0,1.0
 512,hybrid,lookup,text,single-section,ncap-006,How is the percentage score in each box rounded in the overall rating?,0.2,1.0,1.0,1.0
@@ -344,15 +344,15 @@ chunk_size,retriever,question_type,modality,scope,id,question,precision@5,recall
 512,hybrid,lookup,table,single-section,ncap-011,Which impact speed range gives a yellow result in a CCRs test?,0.4,1.0,1.0,1.0
 512,hybrid,lookup,text,single-section,ncap-012,What impact speed tolerance is applied to AEB Car-to-Car verification tests?,0.2,1.0,0.5,0.631
 512,hybrid,lookup,text,single-section,ncap-013,How many verification tests does the vehicle sponsor fund for CCRs and CCRm?,0.4,1.0,1.0,1.0
-512,hybrid,paraphrase,text,single-section,ncap-014,How is the AEB CCFtap score calculated?,0.2,1.0,1.0,1.0
-512,hybrid,acronym,text,single-section,ncap-015,What is the CCFhol scenario?,0.4,1.0,0.25,0.431
+512,hybrid,paraphrase,text,single-section,ncap-014,How is the AEB CCFtap score calculated?,0.2,1.0,0.5,0.631
+512,hybrid,acronym,text,single-section,ncap-015,What is the CCFhol scenario?,0.2,1.0,0.25,0.431
 512,hybrid,lookup,text,single-section,ncap-016,How many points are awarded per head-on test scenario for a speed reduction of at least 20 km/h?,0.2,1.0,1.0,1.0
 512,hybrid,lookup,text,single-section,ncap-017,What are the requirements for a brake jerk to count as a supplementary FCW warning?,0.2,1.0,1.0,1.0
 512,hybrid,lookup,text,single-section,ncap-018,What is the DTLE limit for Emergency Lane Keeping road edge tests?,0.2,1.0,1.0,1.0
 512,hybrid,paraphrase,text,single-section,ncap-019,What maximum driver steering torque to override the system allows ELK points without a Driver Intention Monitoring system?,0.2,1.0,1.0,1.0
 512,hybrid,lookup,table,single-section,ncap-020,What is the maximum total Lane Support Systems score and how is it split?,0.0,0.0,0.0,0.0
 512,hybrid,paraphrase,text,single-section,ncap-021,What stability control requirement must a vehicle meet to score Lane Support Systems points?,0.2,1.0,1.0,1.0
-512,hybrid,lookup,table,single-section,ncap-022,What verdict does an AEB Car-to-Car total score of 5 points receive?,0.2,1.0,1.0,1.0
+512,hybrid,lookup,table,single-section,ncap-022,What verdict does an AEB Car-to-Car total score of 5 points receive?,0.2,1.0,0.5,0.631
 512,hybrid,lookup,text,single-section,ncap-023,"In the Safety Assist protocol, how is the Peak Braking Coefficient measured?",0.2,1.0,0.333,0.5
 512,hybrid,lookup,text,single-section,ncap-024,How many points are available for the headform test zone in VRU protection?,0.0,0.0,0.0,0.0
 512,hybrid,lookup,text,single-section,ncap-025,How many points are available in total for passive VRU (pedestrian and cyclist impact) protection?,0.2,1.0,1.0,1.0
@@ -360,7 +360,7 @@ chunk_size,retriever,question_type,modality,scope,id,question,precision@5,recall
 512,hybrid,lookup,text,single-section,ncap-027,What tolerance is applied to the HIC value of headform verification tests?,0.2,1.0,1.0,1.0
 512,hybrid,paraphrase,text,single-section,ncap-028,What minimum subsystem impact score must a car reach to be eligible for AEB/LSS VRU points?,0.2,1.0,1.0,1.0
 512,hybrid,paraphrase,text,single-section,ncap-029,How slow a walking pedestrian must the AEB Pedestrian system be able to detect?,0.2,1.0,1.0,1.0
-512,hybrid,acronym,text,single-section,ncap-030,What does the CPNCO-50 scenario describe?,0.2,1.0,0.333,0.5
+512,hybrid,acronym,text,single-section,ncap-030,What does the CPNCO-50 scenario describe?,0.2,1.0,0.25,0.431
 512,hybrid,lookup,text,single-section,ncap-031,"In reverse AEB pedestrian tests, when may the brakes be released if a rear-view camera is standard?",0.2,1.0,1.0,1.0
 512,hybrid,acronym,text,single-section,ncap-032,"According to the VRU assessment protocol, which standard specifies the adult pedestrian target EPTa?",0.2,1.0,0.333,0.5
 512,hybrid,paraphrase,text,single-section,ncap-033,Which dummies are used for the dynamic child occupant protection tests?,0.2,1.0,1.0,1.0
@@ -386,10 +386,10 @@ chunk_size,retriever,question_type,modality,scope,id,question,precision@5,recall
 512,hybrid,lookup,formula,single-section,ncap-053,What length must the nearside control line Cn of the street lamps have in night-time pedestrian tests?,0.2,1.0,1.0,1.0
 512,hybrid,lookup,formula,single-section,ncap-054,"In the VRU headform worked example, how is the correction factor calculated and what is its value?",0.0,0.0,0.0,0.0
 512,hybrid,lookup,formula,single-section,ncap-055,How is the lateral path error defined in the AEB Car-to-Car test protocol?,0.2,1.0,0.25,0.431
-512,hybrid,lookup,formula,single-section,ncap-056,How is the lateral offset d calculated for the AEB motorcyclist oncoming and overtaking test paths?,0.4,1.0,1.0,1.0
-512,hybrid,lookup,table,single-section,ncap-057,"How many points are available for the fitment of Universal, Semi-universal and OEM recommended child restraints?",0.2,1.0,0.25,0.431
+512,hybrid,lookup,formula,single-section,ncap-056,How is the lateral offset d calculated for the AEB motorcyclist oncoming and overtaking test paths?,0.4,1.0,0.5,0.631
+512,hybrid,lookup,table,single-section,ncap-057,"How many points are available for the fitment of Universal, Semi-universal and OEM recommended child restraints?",0.2,1.0,0.2,0.387
 512,hybrid,lookup,table,single-section,ncap-058,"In the motorcycle oncoming test at 72 km/h, what heading angle and d1 value are used for a lateral velocity of 0.4 m/s?",0.2,1.0,1.0,1.0
-512,hybrid,lookup,table,single-section,ncap-059,What head resultant acceleration limits apply to the Q3 dummy in the frontal impact when there is head contact?,0.2,1.0,0.333,0.5
+512,hybrid,lookup,table,single-section,ncap-059,What head resultant acceleration limits apply to the Q3 dummy in the frontal impact when there is head contact?,0.2,1.0,0.25,0.431
 512,hybrid,lookup,table,single-section,ncap-060,What upper neck tension limits apply to the Q3 dummy in the COP frontal impact assessment?,0.2,1.0,1.0,1.0
 512,hybrid,lookup,table,single-section,ncap-061,What minimum amplitude must the sled acceleration channel cover in the far side sled test?,0.2,1.0,0.5,0.631
 512,hybrid,lookup,table,single-section,ncap-062,What minimum amplitude must the WorldSID head angular velocity channels cover?,0.2,1.0,1.0,1.0
@@ -407,7 +407,7 @@ chunk_size,retriever,question_type,modality,scope,id,question,precision@5,recall
 512,hybrid,lookup,text,single-section,ncap-074,How many system check runs may be performed before AEB Car-to-Car testing begins?,0.2,1.0,0.5,0.631
 512,hybrid,acronym,text,single-section,ncap-075,For which car-to-car scenarios are verification tests conducted at all test points?,0.2,1.0,0.5,0.631
 512,hybrid,lookup,table,multi-section,ncap-076,"What weight does Safety Assist carry in the overall rating, and what is the maximum Lane Support Systems score within Safety Assist?",0.0,0.0,0.0,0.0
-512,hybrid,paraphrase,formula,multi-section,ncap-077,"How is the AEB Car-to-Car total score calculated, and what verdict does a total of 5 points receive?",0.4,1.0,1.0,0.92
+512,hybrid,paraphrase,formula,multi-section,ncap-077,"How is the AEB Car-to-Car total score calculated, and what verdict does a total of 5 points receive?",0.4,1.0,1.0,1.0
 512,hybrid,lookup,text,multi-section,ncap-078,"What is the default T0 in the AEB Car-to-Car protocol, and how is T0 defined for CCRb?",0.2,0.5,0.333,0.307
 512,hybrid,acronym,text,multi-section,ncap-079,"What is the CCFhol scenario, and how many points does a head-on scenario earn for a speed reduction of at least 20 km/h?",0.2,0.5,1.0,0.613
 512,hybrid,lookup,formula,multi-section,ncap-080,"How many points does the VRU headform zone carry, and what headform score does the protocol's worked example reach?",0.0,0.0,0.0,0.0
@@ -558,7 +558,7 @@ chunk_size,retriever,question_type,modality,scope,id,question,precision@5,recall
 1024,dense,lookup,table,single-section,ncap-059,What head resultant acceleration limits apply to the Q3 dummy in the frontal impact when there is head contact?,0.2,1.0,0.333,0.5
 1024,dense,lookup,table,single-section,ncap-060,What upper neck tension limits apply to the Q3 dummy in the COP frontal impact assessment?,0.2,1.0,1.0,1.0
 1024,dense,lookup,table,single-section,ncap-061,What minimum amplitude must the sled acceleration channel cover in the far side sled test?,0.2,1.0,1.0,1.0
-1024,dense,lookup,table,single-section,ncap-062,What minimum amplitude must the WorldSID head angular velocity channels cover?,0.2,1.0,0.5,0.631
+1024,dense,lookup,table,single-section,ncap-062,What minimum amplitude must the WorldSID head angular velocity channels cover?,0.2,1.0,1.0,1.0
 1024,dense,paraphrase,table,single-section,ncap-063,What colour does a headform test location with an HIC15 of 1200 receive?,0.4,1.0,0.333,0.5
 1024,dense,paraphrase,table,single-section,ncap-064,Which colour is used for an aPLI or upper legform grid point that scores 0.6?,0.2,1.0,1.0,1.0
 1024,dense,paraphrase,diagram,single-section,ncap-065,"In the overall rating flowchart, what happens when a vehicle does not meet the balance criteria?",0.2,1.0,1.0,1.0
@@ -569,18 +569,18 @@ chunk_size,retriever,question_type,modality,scope,id,question,precision@5,recall
 1024,dense,lookup,text,single-section,ncap-070,How many points remain achievable in a COP dynamic test when the dummy's head contacts the vehicle?,0.2,1.0,1.0,1.0
 1024,dense,lookup,text,single-section,ncap-071,At what temperature must the WorldSID dummy be stabilised for far side tests?,0.2,1.0,1.0,1.0
 1024,dense,acronym,text,single-section,ncap-072,Which ISO standard must the far side WorldSID dummy conform to?,0.2,1.0,1.0,1.0
-1024,dense,lookup,text,single-section,ncap-073,"In the AEB Car-to-Car protocol, when does T0 start for scenarios involving steering?",0.2,1.0,0.5,0.631
+1024,dense,lookup,text,single-section,ncap-073,"In the AEB Car-to-Car protocol, when does T0 start for scenarios involving steering?",0.2,1.0,1.0,1.0
 1024,dense,lookup,text,single-section,ncap-074,How many system check runs may be performed before AEB Car-to-Car testing begins?,0.2,1.0,1.0,1.0
 1024,dense,acronym,text,single-section,ncap-075,For which car-to-car scenarios are verification tests conducted at all test points?,0.2,1.0,0.25,0.431
 1024,dense,lookup,table,multi-section,ncap-076,"What weight does Safety Assist carry in the overall rating, and what is the maximum Lane Support Systems score within Safety Assist?",0.2,0.5,0.25,0.264
 1024,dense,paraphrase,formula,multi-section,ncap-077,"How is the AEB Car-to-Car total score calculated, and what verdict does a total of 5 points receive?",0.4,1.0,1.0,1.0
-1024,dense,lookup,text,multi-section,ncap-078,"What is the default T0 in the AEB Car-to-Car protocol, and how is T0 defined for CCRb?",0.2,0.5,0.2,0.237
+1024,dense,lookup,text,multi-section,ncap-078,"What is the default T0 in the AEB Car-to-Car protocol, and how is T0 defined for CCRb?",0.2,0.5,0.25,0.264
 1024,dense,acronym,text,multi-section,ncap-079,"What is the CCFhol scenario, and how many points does a head-on scenario earn for a speed reduction of at least 20 km/h?",0.2,0.5,1.0,0.613
 1024,dense,lookup,formula,multi-section,ncap-080,"How many points does the VRU headform zone carry, and what headform score does the protocol's worked example reach?",0.0,0.0,0.0,0.0
 1024,dense,acronym,text,multi-section,ncap-081,"Which dummy is used in the far side sled tests, and which two sled pulses are required?",0.2,0.5,1.0,0.613
 1024,dense,lookup,text,multi-section,ncap-082,"How many child restraints must the manufacturer recommend, and how many points does the OEM recommended CRS fitment score carry?",0.0,0.0,0.0,0.0
 1024,dense,paraphrase,text,multi-section,ncap-083,"What subsystem impact score is needed for AEB/LSS VRU points, and how many points are available in total for passive VRU protection?",0.2,0.5,0.2,0.237
-1024,hybrid,lookup,text,single-section,ncap-001,What weight does Adult Occupant Protection carry in the Euro NCAP overall rating for 2020-2024?,0.2,1.0,0.2,0.387
+1024,hybrid,lookup,text,single-section,ncap-001,What weight does Adult Occupant Protection carry in the Euro NCAP overall rating for 2020-2024?,0.2,1.0,0.25,0.431
 1024,hybrid,lookup,table,single-section,ncap-002,"In 2023-2024, what minimum Pedestrian (VRU) box score is needed for a 5-star rating?",0.2,1.0,0.5,0.631
 1024,hybrid,lookup,table,single-section,ncap-003,"For 2020-2022, what is the minimum Safety Assist score for a 4-star rating?",0.2,1.0,0.2,0.387
 1024,hybrid,paraphrase,text,single-section,ncap-004,What happens to a car's star rating if it has a red critical body region?,0.2,1.0,1.0,1.0
@@ -602,7 +602,7 @@ chunk_size,retriever,question_type,modality,scope,id,question,precision@5,recall
 1024,hybrid,lookup,table,single-section,ncap-020,What is the maximum total Lane Support Systems score and how is it split?,0.0,0.0,0.0,0.0
 1024,hybrid,paraphrase,text,single-section,ncap-021,What stability control requirement must a vehicle meet to score Lane Support Systems points?,0.2,1.0,1.0,1.0
 1024,hybrid,lookup,table,single-section,ncap-022,What verdict does an AEB Car-to-Car total score of 5 points receive?,0.2,1.0,1.0,1.0
-1024,hybrid,lookup,text,single-section,ncap-023,"In the Safety Assist protocol, how is the Peak Braking Coefficient measured?",0.2,1.0,0.5,0.631
+1024,hybrid,lookup,text,single-section,ncap-023,"In the Safety Assist protocol, how is the Peak Braking Coefficient measured?",0.2,1.0,1.0,1.0
 1024,hybrid,lookup,text,single-section,ncap-024,How many points are available for the headform test zone in VRU protection?,0.0,0.0,0.0,0.0
 1024,hybrid,lookup,text,single-section,ncap-025,How many points are available in total for passive VRU (pedestrian and cyclist impact) protection?,0.2,1.0,0.5,0.631
 1024,hybrid,lookup,text,single-section,ncap-026,What range of headform correction factor is accepted for manufacturer data?,0.2,1.0,0.5,0.631
@@ -638,9 +638,9 @@ chunk_size,retriever,question_type,modality,scope,id,question,precision@5,recall
 1024,hybrid,lookup,formula,single-section,ncap-056,How is the lateral offset d calculated for the AEB motorcyclist oncoming and overtaking test paths?,0.2,1.0,0.333,0.5
 1024,hybrid,lookup,table,single-section,ncap-057,"How many points are available for the fitment of Universal, Semi-universal and OEM recommended child restraints?",0.2,1.0,0.2,0.387
 1024,hybrid,lookup,table,single-section,ncap-058,"In the motorcycle oncoming test at 72 km/h, what heading angle and d1 value are used for a lateral velocity of 0.4 m/s?",0.2,1.0,1.0,1.0
-1024,hybrid,lookup,table,single-section,ncap-059,What head resultant acceleration limits apply to the Q3 dummy in the frontal impact when there is head contact?,0.2,1.0,0.25,0.431
+1024,hybrid,lookup,table,single-section,ncap-059,What head resultant acceleration limits apply to the Q3 dummy in the frontal impact when there is head contact?,0.2,1.0,0.333,0.5
 1024,hybrid,lookup,table,single-section,ncap-060,What upper neck tension limits apply to the Q3 dummy in the COP frontal impact assessment?,0.2,1.0,1.0,1.0
-1024,hybrid,lookup,table,single-section,ncap-061,What minimum amplitude must the sled acceleration channel cover in the far side sled test?,0.2,1.0,1.0,1.0
+1024,hybrid,lookup,table,single-section,ncap-061,What minimum amplitude must the sled acceleration channel cover in the far side sled test?,0.2,1.0,0.333,0.5
 1024,hybrid,lookup,table,single-section,ncap-062,What minimum amplitude must the WorldSID head angular velocity channels cover?,0.2,1.0,1.0,1.0
 1024,hybrid,paraphrase,table,single-section,ncap-063,What colour does a headform test location with an HIC15 of 1200 receive?,0.4,1.0,1.0,1.0
 1024,hybrid,paraphrase,table,single-section,ncap-064,Which colour is used for an aPLI or upper legform grid point that scores 0.6?,0.2,1.0,1.0,1.0
@@ -657,11 +657,11 @@ chunk_size,retriever,question_type,modality,scope,id,question,precision@5,recall
 1024,hybrid,acronym,text,single-section,ncap-075,For which car-to-car scenarios are verification tests conducted at all test points?,0.2,1.0,1.0,1.0
 1024,hybrid,lookup,table,multi-section,ncap-076,"What weight does Safety Assist carry in the overall rating, and what is the maximum Lane Support Systems score within Safety Assist?",0.2,0.5,0.5,0.387
 1024,hybrid,paraphrase,formula,multi-section,ncap-077,"How is the AEB Car-to-Car total score calculated, and what verdict does a total of 5 points receive?",0.2,0.5,1.0,0.613
-1024,hybrid,lookup,text,multi-section,ncap-078,"What is the default T0 in the AEB Car-to-Car protocol, and how is T0 defined for CCRb?",0.2,0.5,1.0,0.613
+1024,hybrid,lookup,text,multi-section,ncap-078,"What is the default T0 in the AEB Car-to-Car protocol, and how is T0 defined for CCRb?",0.2,0.5,0.5,0.387
 1024,hybrid,acronym,text,multi-section,ncap-079,"What is the CCFhol scenario, and how many points does a head-on scenario earn for a speed reduction of at least 20 km/h?",0.2,0.5,1.0,0.613
 1024,hybrid,lookup,formula,multi-section,ncap-080,"How many points does the VRU headform zone carry, and what headform score does the protocol's worked example reach?",0.0,0.0,0.0,0.0
 1024,hybrid,acronym,text,multi-section,ncap-081,"Which dummy is used in the far side sled tests, and which two sled pulses are required?",0.2,0.5,1.0,0.613
-1024,hybrid,lookup,text,multi-section,ncap-082,"How many child restraints must the manufacturer recommend, and how many points does the OEM recommended CRS fitment score carry?",0.4,1.0,1.0,1.0
+1024,hybrid,lookup,text,multi-section,ncap-082,"How many child restraints must the manufacturer recommend, and how many points does the OEM recommended CRS fitment score carry?",0.4,1.0,1.0,0.92
 1024,hybrid,paraphrase,text,multi-section,ncap-083,"What subsystem impact score is needed for AEB/LSS VRU points, and how many points are available in total for passive VRU protection?",0.2,0.5,0.5,0.387
 1024,hybrid+rerank,lookup,text,single-section,ncap-001,What weight does Adult Occupant Protection carry in the Euro NCAP overall rating for 2020-2024?,0.2,1.0,1.0,1.0
 1024,hybrid+rerank,lookup,table,single-section,ncap-002,"In 2023-2024, what minimum Pedestrian (VRU) box score is needed for a 5-star rating?",0.2,1.0,1.0,1.0
@@ -740,9 +740,9 @@ chunk_size,retriever,question_type,modality,scope,id,question,precision@5,recall
 1024,hybrid+rerank,acronym,text,single-section,ncap-075,For which car-to-car scenarios are verification tests conducted at all test points?,0.2,1.0,1.0,1.0
 1024,hybrid+rerank,lookup,table,multi-section,ncap-076,"What weight does Safety Assist carry in the overall rating, and what is the maximum Lane Support Systems score within Safety Assist?",0.2,0.5,1.0,0.613
 1024,hybrid+rerank,paraphrase,formula,multi-section,ncap-077,"How is the AEB Car-to-Car total score calculated, and what verdict does a total of 5 points receive?",0.4,1.0,1.0,1.0
-1024,hybrid+rerank,lookup,text,multi-section,ncap-078,"What is the default T0 in the AEB Car-to-Car protocol, and how is T0 defined for CCRb?",0.2,0.5,0.5,0.387
+1024,hybrid+rerank,lookup,text,multi-section,ncap-078,"What is the default T0 in the AEB Car-to-Car protocol, and how is T0 defined for CCRb?",0.2,0.5,1.0,0.613
 1024,hybrid+rerank,acronym,text,multi-section,ncap-079,"What is the CCFhol scenario, and how many points does a head-on scenario earn for a speed reduction of at least 20 km/h?",0.2,0.5,1.0,0.613
-1024,hybrid+rerank,lookup,formula,multi-section,ncap-080,"How many points does the VRU headform zone carry, and what headform score does the protocol's worked example reach?",0.2,0.5,0.2,0.237
+1024,hybrid+rerank,lookup,formula,multi-section,ncap-080,"How many points does the VRU headform zone carry, and what headform score does the protocol's worked example reach?",0.4,1.0,0.25,0.501
 1024,hybrid+rerank,acronym,text,multi-section,ncap-081,"Which dummy is used in the far side sled tests, and which two sled pulses are required?",0.2,0.5,1.0,0.613
 1024,hybrid+rerank,lookup,text,multi-section,ncap-082,"How many child restraints must the manufacturer recommend, and how many points does the OEM recommended CRS fitment score carry?",0.4,1.0,1.0,0.85
 1024,hybrid+rerank,paraphrase,text,multi-section,ncap-083,"What subsystem impact score is needed for AEB/LSS VRU points, and how many points are available in total for passive VRU protection?",0.4,1.0,0.5,0.693

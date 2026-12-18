@@ -88,14 +88,14 @@ Retrieval on 83 Euro NCAP questions, k = 5, chunk size 1024 (default):
 
 | retriever | recall@5 | mrr@5 | ndcg@5 |
 |---|---|---|---|
-| dense         | 0.777 | 0.662 | 0.684 |
-| hybrid        | 0.880 | 0.749 | 0.766 |
-| **hybrid+rerank** | **0.922** | **0.836** | **0.846** |
+| dense         | 0.777 | 0.675 | 0.693 |
+| hybrid        | 0.880 | 0.742 | 0.762 |
+| **hybrid+rerank** | **0.928** | **0.842** | **0.851** |
 
 - Hybrid + reranking wins at every chunk size: recall +0.12–0.15 and MRR +0.15–0.17 over
   dense search.
-- Tables gain most from reranking: MRR on table questions rises from 0.58 to 0.90.
-- The clear gap is questions spanning two sections (recall 0.69 at chunk size 1024),
+- Tables gain most from reranking: MRR on table questions rises from 0.61 to 0.90.
+- The clear gap is questions spanning two sections (recall 0.75 at chunk size 1024),
   which call for query decomposition.
 
 Full method, all chunk sizes, breakdowns and caveats: [docs/evaluation.md](docs/evaluation.md).

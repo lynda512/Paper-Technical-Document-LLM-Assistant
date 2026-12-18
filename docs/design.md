@@ -41,7 +41,7 @@
   from acronyms in the corpus) so codes like `CCFhol` are transcribed correctly, and
   re-test with real recorded speakers.
 - Decompose multi-section questions into sub-queries (one retrieval each) and merge the
-  results; today only 2–3 of 8 such questions get every required section into the top 5.
+  results; today only 2–4 of 8 such questions get every required section into the top 5.
 - Stop embeddings from truncating long text chunks at chunk size 1024: count chunk size
   in tokens, or use an embedder with a longer input limit.
 - Score answers for correctness against `ground_truth` (e.g. with an LLM judge) and add
