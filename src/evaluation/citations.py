@@ -26,10 +26,20 @@ def _expand_pages(spec: str) -> Iterable[int]:
             yield from bounds
 
 
+# Small models sometimes copy a label with stray spaces around the file name's
+# punctuation ("EuroNCAP_ SA_Collision...", "Rating_ v9.0.1.pdf"). Removing them
+# lets the citation still match; spaces between words are kept.
+_SPACED_PUNCTUATION_RE = re.compile(r"\s*([_.\-])\s*")
+
+
+def _normalize_doc(doc: str) -> str:
+    return _SPACED_PUNCTUATION_RE.sub(r"\1", doc.strip())
+
+
 def parse_citations(answer: str) -> Set[str]:
     """All pages the answer cites, as "doc:page" keys."""
     return {
-        f"{m['doc'].strip()}:{page}"
+        f"{_normalize_doc(m['doc'])}:{page}"
         for m in CITATION_RE.finditer(answer or "")
         for page in _expand_pages(m["pages"])
     }

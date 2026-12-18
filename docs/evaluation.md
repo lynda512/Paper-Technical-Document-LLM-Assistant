@@ -215,7 +215,9 @@ Retrieval metrics show whether the right page reached the LLM. Citation accuracy
 whether the answer then **cites** it. With `--with-citations`, every question is answered
 by the configured local LLM (see [Configuration](../README.md#configuration)), and the
 `[Source: …, Page: …]` / `[Table: …, Page: …]` labels in the answer are parsed back into
-pages (`src/evaluation/citations.py`) and compared with the testset labels:
+pages (`src/evaluation/citations.py`) and compared with the testset labels. Stray spaces
+the model adds around `_`, `.` or `-` in a file name (`EuroNCAP_ SA_…`) are removed before
+matching; without this, 3 of the first 11 Llama 3 answers scored 0 for correct citations.
 
 ```
 python -m src.evaluation.run_eval --testset data/testset_euroncap.json --k 5 \

@@ -18,6 +18,17 @@ def test_parses_page_lists_and_ranges(label, pages):
     assert parse_citations(f"See {label}.") == {f"a.pdf:{p}" for p in pages}
 
 
+@pytest.mark.parametrize("label, key", [
+    ("[Source: EuroNCAP_ SA_Collision_Avoidance_Assessment_v10.4.1.pdf, Page: 8]",
+     "EuroNCAP_SA_Collision_Avoidance_Assessment_v10.4.1.pdf:8"),
+    ("[Source: EuroNCAP_Overall_Rating_ v9.0.1.pdf, Page: 7]", "EuroNCAP_Overall_Rating_v9.0.1.pdf:7"),
+    ("[Source: report - final . pdf, Page: 2]", "report-final.pdf:2"),
+    ("[Source: My Report.pdf, Page: 3]", "My Report.pdf:3"),
+])
+def test_removes_stray_spaces_around_file_name_punctuation(label, key):
+    assert parse_citations(f"See {label}.") == {key}
+
+
 def test_ignores_text_without_page_labels():
     assert parse_citations("See [Doc: 2302.13971v1] and page 5 of the protocol.") == set()
     assert parse_citations(None) == set()
