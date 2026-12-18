@@ -1,11 +1,12 @@
-from typing import List, Dict, Sequence
+from typing import List, Dict, Sequence, Union
 import hashlib
 import logging
+import re
 
 logger = logging.getLogger(__name__)
 
 
-def make_chunk_id(doc_id: str, page: int, kind: str, index: int, text: str) -> str:
+def make_chunk_id(doc_id: str, page: int, kind: str, index: Union[int, str], text: str) -> str:
     """
     Deterministic chunk id: re-indexing the same document yields the same ids, so the
     vector store's upsert overwrites chunks instead of piling up duplicates. The content
@@ -17,6 +18,14 @@ def make_chunk_id(doc_id: str, page: int, kind: str, index: int, text: str) -> s
 
 DEFAULT_SEPARATORS = ("\n\n", "\n", ". ", " ", "")
 
+# Longest table chunk, in characters. Markdown tables average about 1.75 characters per
+# MiniLM token (1.25 for the densest), and the embedder reads 256 tokens. On the Euro
+# NCAP protocols, 320 characters leaves 5 of 205 table chunks over that limit (by at most
+# ~40 tokens, from very wide rows), against 36 of 62 whole tables before splitting.
+DEFAULT_TABLE_MAX_CHARS = 320
+
+_MARKDOWN_SEPARATOR_ROW = re.compile(r"^\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)*\|?$")
+
 
 class RecursiveChunker:
     """
@@ -24,18 +33,23 @@ class RecursiveChunker:
     `chunk_size` characters: paragraphs first, then lines, sentences, words, and
     single characters only as a last resort. Neighbouring chunks share up to
     `chunk_overlap` characters, made of whole pieces at the same boundary level.
+
+    Tables are chunked separately: a table up to `table_max_chars` stays whole, and a
+    longer one is split into groups of whole rows, each repeating the header.
     """
     def __init__(
         self,
         chunk_size: int = 1000,
         chunk_overlap: int = 200,
         separators: Sequence[str] = DEFAULT_SEPARATORS,
+        table_max_chars: int = DEFAULT_TABLE_MAX_CHARS,
     ):
         if chunk_overlap >= chunk_size:
             raise ValueError(f"chunk_overlap ({chunk_overlap}) must be smaller than chunk_size ({chunk_size}).")
         self.chunk_size = chunk_size
         self.chunk_overlap = chunk_overlap
         self.separators = list(separators)
+        self.table_max_chars = table_max_chars
 
     def chunk_text(
         self,
@@ -80,9 +94,10 @@ class RecursiveChunker:
 
     def chunk_page(self, page_data: Dict) -> List[Dict]:
         """
-        Chunks a page's narrative text normally, and keeps each table
-        detected on the page (see pdf_loader._extract_tables) as its own
-        whole chunk, since splitting a table mid-row destroys it.
+        Chunks a page's narrative text normally, and each table detected on the
+        page (see pdf_loader._extract_tables) separately: whole if it fits in
+        table_max_chars, otherwise as groups of whole rows under a repeated header,
+        so no row is cut and every piece can still be read on its own.
         """
         chunks = self.chunk_text(page_data.get("text", ""), doc_metadata=page_data)
 
@@ -91,19 +106,53 @@ class RecursiveChunker:
         doc_id = page_data.get("doc_id", file_name)
 
         for index, table_markdown in enumerate(page_data.get("tables", [])):
-            chunks.append(
-                {
-                    "chunk_id": make_chunk_id(doc_id, page_num, "t", index, table_markdown),
-                    "text": table_markdown,
-                    "doc_id": doc_id,
-                    "file_name": file_name,
-                    "page_number": page_num,
-                    "line": None,
-                    "content_type": "table",
-                }
-            )
+            pieces = self.split_table(table_markdown)
+            for part, piece in enumerate(pieces):
+                # an unsplit table keeps its plain index, so its id doesn't change
+                piece_index = index if len(pieces) == 1 else f"{index}-{part}"
+                chunks.append(
+                    {
+                        "chunk_id": make_chunk_id(doc_id, page_num, "t", piece_index, piece),
+                        "text": piece,
+                        "doc_id": doc_id,
+                        "file_name": file_name,
+                        "page_number": page_num,
+                        "line": None,
+                        "content_type": "table",
+                    }
+                )
 
         return chunks
+
+    def split_table(self, table_markdown: str) -> List[str]:
+        """
+        Splits a markdown table longer than table_max_chars into groups of whole rows.
+        Each group starts with the header (the first row, plus the |---| row when there
+        is one), so a piece still says what its columns mean. Empty rows are dropped.
+        A single row longer than the budget becomes a piece of its own, never cut.
+        """
+        if len(table_markdown) <= self.table_max_chars:
+            return [table_markdown]
+
+        lines = [line for line in table_markdown.strip().split("\n") if line.strip()]
+        header_len = 2 if len(lines) > 1 and _MARKDOWN_SEPARATOR_ROW.match(lines[1].strip()) else 1
+        header, rows = lines[:header_len], lines[header_len:]
+        rows = [r for r in rows if r.replace("|", "").strip()]
+        if not rows:
+            return [table_markdown]
+
+        header_text = "\n".join(header)
+        pieces: List[str] = []
+        group: List[str] = []
+        length = len(header_text)
+        for row in rows:
+            if group and length + 1 + len(row) > self.table_max_chars:
+                pieces.append("\n".join([header_text] + group))
+                group, length = [], len(header_text)
+            group.append(row)
+            length += 1 + len(row)
+        pieces.append("\n".join([header_text] + group))
+        return pieces
 
     def _recursive_split(self, text: str, separators: List[str]) -> List[str]:
         """

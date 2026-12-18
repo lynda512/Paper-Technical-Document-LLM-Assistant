@@ -59,7 +59,8 @@ an OpenAI-compatible LLM server (e.g. LM Studio) on your host. See
 - **PDF ingestion with page metadata:** every chunk keeps its file name and page.
 - **Boilerplate removal:** running headers/footers, page numbers and front matter (cover,
   table of contents) are dropped before chunking.
-- **Table-aware parsing:** tables are converted to markdown and kept as whole chunks.
+- **Table-aware parsing:** tables are converted to markdown; long ones are split into
+  row groups that repeat the header, never mid-row.
 - **Hybrid retrieval (default):** dense search and BM25, fused with Reciprocal Rank
   Fusion, so acronyms, test codes and thresholds that embeddings blur are still found.
 - **Cross-encoder reranking:** re-scores the fused top-20. On the Euro NCAP benchmark

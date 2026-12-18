@@ -158,3 +158,51 @@ def test_line_metadata_points_at_chunk_start():
     chunks = RecursiveChunker(chunk_size=20, chunk_overlap=0).chunk_text(text, doc_metadata={})
 
     assert [(c["text"], c["line"]) for c in chunks] == [("line one\nline two", 1), ("line four is here", 4)]
+
+
+HEADER = "| Scenario | Speed | Score |\n|---|---|---|"
+LONG_TABLE = HEADER + "\n" + "\n".join(f"| CCRs-{i:02d} | {10 + i} km/h | {i / 10:.1f} |" for i in range(40))
+
+
+def test_short_table_stays_whole():
+    table = HEADER + "\n| CCRs | 20 km/h | 1.0 |"
+    assert RecursiveChunker(chunk_size=100, chunk_overlap=0, table_max_chars=384).split_table(table) == [table]
+
+
+def test_long_table_splits_into_whole_rows_under_repeated_header():
+    pieces = RecursiveChunker(chunk_size=100, chunk_overlap=0, table_max_chars=200).split_table(LONG_TABLE)
+
+    assert len(pieces) > 1
+    assert all(len(p) <= 200 for p in pieces)
+    assert all(p.startswith(HEADER + "\n") for p in pieces)
+    # every data row appears exactly once, intact
+    rows = [r for p in pieces for r in p.split("\n")[2:]]
+    assert rows == LONG_TABLE.split("\n")[2:]
+
+
+def test_table_split_drops_empty_rows():
+    table = HEADER + "\n" + "\n".join(["||||", "| A | 1 | 2 |"] * 20)
+    pieces = RecursiveChunker(chunk_size=100, chunk_overlap=0, table_max_chars=100).split_table(table)
+
+    assert all("||||" not in p for p in pieces)
+    assert sum(p.count("| A | 1 | 2 |") for p in pieces) == 20
+
+
+def test_row_longer_than_budget_is_kept_whole():
+    long_row = "| " + "x" * 300 + " | y | z |"
+    table = HEADER + "\n| a | b | c |\n" + long_row
+    pieces = RecursiveChunker(chunk_size=100, chunk_overlap=0, table_max_chars=100).split_table(table)
+
+    assert any(long_row in p for p in pieces)
+
+
+def test_chunk_page_tags_split_table_pieces_with_unique_ids():
+    chunker = RecursiveChunker(chunk_size=1000, chunk_overlap=0, table_max_chars=200)
+    page = {"text": "", "tables": [LONG_TABLE], "source": "protocol.pdf", "page": 7}
+    chunks = chunker.chunk_page(page)
+
+    assert len(chunks) > 1
+    assert all(c["content_type"] == "table" and c["page_number"] == 7 for c in chunks)
+    ids = [c["chunk_id"] for c in chunks]
+    assert len(ids) == len(set(ids))
+    assert ids == [c["chunk_id"] for c in chunker.chunk_page(page)]  # stable across runs

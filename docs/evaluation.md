@@ -133,6 +133,11 @@ slightly: hybrid+rerank at 1024 went from recall@5 0.916 / MRR@5 0.843 to 0.922 
 and every setup kept its rank. An earlier 47-question version of the testset, run before
 boilerplate removal, also gave the same ranking.
 
+**Not yet measured: table splitting.** This run embedded each table as one chunk, so 36
+of 62 tables were truncated by the embedder. Long tables are now split into row groups
+under a repeated header (see [Architecture](architecture.md#ingestion)). The table
+results below need a re-run.
+
 ## Breakdowns
 
 Recall@5 / MRR@5 at chunk size 1024 (all sizes are in `*_breakdown.csv`):
