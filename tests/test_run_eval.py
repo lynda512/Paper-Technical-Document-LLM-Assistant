@@ -181,3 +181,143 @@ def test_run_config_stops_after_consecutive_judge_errors(monkeypatch):
 
     assert len(records) == run_eval.MAX_CONSECUTIVE_LLM_ERRORS
     assert "judge down" in row["stopped_early"]
+
+
+# --- resuming an answer run ---------------------------------------------------------------
+class _CountingPipe(_FakePipe):
+    def __init__(self, fail_from=None):
+        self.asked, self.fail_from = [], fail_from
+
+    def answer(self, question, chunks):
+        self.asked.append(question)
+        if self.fail_from is not None and len(self.asked) >= self.fail_from:
+            return {"status": "model_error", "answer": "Reload the model."}
+        return super().answer(question, chunks)
+
+
+def _numbered(n):
+    return [{"id": f"ncap-{i:03d}", "question": f"q{i}?", "ground_truth": "40%",
+             "sources": [{"doc": "a.pdf", "pages": [5]}]} for i in range(1, n + 1)]
+
+
+def _saved_row(i, answer="Saved [Source: a.pdf, Page: 5].", llm_error=False, verdict=None, judge_error=None):
+    return {"chunk_size": 256, "retriever": "dense", "id": f"ncap-{i:03d}", "question": f"q{i}?",
+            "answer": answer, "llm_error": llm_error, "verdict": verdict,
+            "correctness": {"correct": 1.0, "incorrect": 0.0}.get(verdict, np.nan),
+            "judge_reason": "ok" if verdict else None, "judge_error": judge_error}
+
+
+def test_load_saved_answers_skips_failed_answers_and_failed_grades(tmp_path):
+    path = tmp_path / "answers_per_question.csv"
+    pd.DataFrame([
+        _saved_row(1, verdict="correct", judge_error=False),
+        _saved_row(2, answer="Connection Error", llm_error=True),
+        _saved_row(3, verdict=None, judge_error=True),
+        _saved_row(4, answer=None),
+    ]).to_csv(path, index=False)
+
+    saved = run_eval.load_saved_answers(path)
+
+    assert set(saved) == {(256, "dense", "ncap-001"), (256, "dense", "ncap-003")}
+    assert saved[(256, "dense", "ncap-001")]["grade"]["verdict"] == "correct"
+    assert saved[(256, "dense", "ncap-001")]["grade"]["judge_error"] is False
+    assert "grade" not in saved[(256, "dense", "ncap-003")]  # the judge failed: grade it again
+    assert run_eval.load_saved_answers(tmp_path / "missing.csv") == {}
+
+
+def test_run_config_reuses_saved_answers_and_asks_only_the_rest(monkeypatch):
+    pipe = _CountingPipe()
+    monkeypatch.setattr(run_eval, "build_pipeline", lambda *a: pipe)
+    saved = {(256, "dense", "ncap-001"): {"answer": "Saved [Source: a.pdf, Page: 9]."},
+             (256, "dense", "ncap-002"): {"answer": "Saved [Source: a.pdf, Page: 5]."}}
+    progress = []
+
+    row, records = run_eval.run_config(_numbered(3), 256, "dense", 3, False, None, None, None,
+                                       with_citations=True, saved_answers=saved,
+                                       on_answer=lambda recs: progress.append(len(recs)))
+
+    assert pipe.asked == ["q3?"]
+    assert records[0]["answer"].startswith("Saved")
+    assert records[0]["citation_accuracy"] == 0.0  # a saved answer is scored again
+    assert records[1]["citation_accuracy"] == 1.0
+    assert progress == [1, 2, 3]  # progress is reported after every answer
+
+
+def test_run_config_reuses_saved_grades_and_grades_the_rest(monkeypatch):
+    pipe = _CountingPipe()
+    monkeypatch.setattr(run_eval, "build_pipeline", lambda *a: pipe)
+    graded = {"verdict": "correct", "correctness": 1.0, "judge_reason": "ok", "judge_error": False}
+    saved = {(256, "dense", "ncap-001"): {"answer": "Saved.", "grade": graded},
+             (256, "dense", "ncap-002"): {"answer": "Saved, not graded."}}
+    judge = _FakeJudge(["incorrect", "partial"])
+
+    row, records = run_eval.run_config(_numbered(3), 256, "dense", 3, False, None, None, None,
+                                       judge=judge, saved_answers=saved)
+
+    assert pipe.asked == ["q3?"]
+    assert [r["verdict"] for r in records] == ["correct", "incorrect", "partial"]
+    assert judge.verdicts == []
+
+
+def test_keep_unreached_keeps_saved_rows_a_stopped_run_did_not_reach():
+    previous = pd.DataFrame([_saved_row(i) for i in (1, 2, 3)])
+    now = pd.DataFrame([dict(_saved_row(1), answer="new")])
+
+    out = run_eval.keep_unreached(now, previous)
+
+    assert out["id"].tolist() == ["ncap-001", "ncap-002", "ncap-003"]
+    assert out.loc[0, "answer"] == "new"
+    assert run_eval.keep_unreached(now, None) is now
+
+
+def _run_main(monkeypatch, tmp_path, pipe, *extra):
+    testset = tmp_path / "testset.json"
+    testset.write_text(pd.Series(_numbered(6)).to_json(orient="values"), encoding="utf-8")
+    monkeypatch.setattr(run_eval, "build_pipeline", lambda *a: pipe)
+    monkeypatch.setattr("sys.argv", ["run_eval", "--testset", str(testset), "--k", "3",
+                                     "--chunk-sizes", "256", "--retrievers", "dense", "--with-citations",
+                                     "--out", str(tmp_path / "answers.csv"), *extra])
+    try:
+        run_eval.main()
+    except SystemExit as stop:
+        return str(stop)
+    return ""
+
+
+def test_main_resume_continues_a_run_that_stopped(monkeypatch, tmp_path):
+    first = _CountingPipe(fail_from=3)  # answers q1, q2, then the LLM breaks
+    message = _run_main(monkeypatch, tmp_path, first)
+    assert "with --resume" in message
+    saved = pd.read_csv(tmp_path / "answers_per_question.csv")
+    assert saved["llm_error"].tolist() == [False, False, True, True, True]
+
+    second = _CountingPipe()
+    assert _run_main(monkeypatch, tmp_path, second, "--resume") == ""
+
+    assert second.asked == ["q3?", "q4?", "q5?", "q6?"]  # q1, q2 reused; failed ones asked again
+    done = pd.read_csv(tmp_path / "answers_per_question.csv")
+    assert done["id"].tolist() == [f"ncap-{i:03d}" for i in range(1, 7)]
+    assert not done["llm_error"].any()
+
+
+def test_main_resume_needs_an_answer_run(monkeypatch, tmp_path, capsys):
+    testset = tmp_path / "testset.json"
+    testset.write_text("[]", encoding="utf-8")
+    monkeypatch.setattr("sys.argv", ["run_eval", "--testset", str(testset), "--resume"])
+    with pytest.raises(SystemExit):
+        run_eval.main()
+    assert "--with-citations" in capsys.readouterr().err
+
+
+def test_run_config_reused_answers_do_not_hide_a_broken_llm(monkeypatch):
+    pipe = _BrokenLLMPipe()
+    monkeypatch.setattr(run_eval, "build_pipeline", lambda *a: pipe)
+    # Answers 2, 4 and 6 are saved; the LLM is broken for every question it's asked.
+    saved = {(256, "dense", f"ncap-{i:03d}"): {"answer": "Saved."} for i in (2, 4, 6)}
+
+    row, records = run_eval.run_config(_numbered(10), 256, "dense", 3, False, None, None, None,
+                                       with_citations=True, saved_answers=saved)
+
+    assert pipe.calls == run_eval.MAX_CONSECUTIVE_LLM_ERRORS  # questions 1, 3 and 5
+    assert records[-1]["id"] == "ncap-005"
+    assert "stopped_early" in row

@@ -1,0 +1,2 @@
+chunk_size,retriever,precision@5,recall@5,mrr@5,ndcg@5,n_questions,citation_accuracy,cited_share,citations_in_context,llm_errors
+1024,hybrid+rerank,0.212,0.928,0.842,0.851,83,0.776,0.916,0.934,0

@@ -1,0 +1,13 @@
+chunk_size,retriever,group,precision@5,recall@5,mrr@5,ndcg@5,citation_accuracy,n_questions,breakdown
+1024,hybrid+rerank,lookup,0.207,0.927,0.839,0.851,0.755,55,question_type
+1024,hybrid+rerank,paraphrase,0.233,0.944,0.861,0.886,0.794,18,question_type
+1024,hybrid+rerank,acronym,0.2,0.9,0.825,0.792,0.85,10,question_type
+1024,hybrid+rerank,all,0.212,0.928,0.842,0.851,0.776,83,question_type
+1024,hybrid+rerank,text,0.211,0.953,0.862,0.868,0.837,53,modality
+1024,hybrid+rerank,table,0.213,0.9,0.9,0.883,0.773,15,modality
+1024,hybrid+rerank,formula,0.218,0.818,0.705,0.739,0.556,11,modality
+1024,hybrid+rerank,diagram,0.2,1.0,0.75,0.815,0.5,4,modality
+1024,hybrid+rerank,all,0.212,0.928,0.842,0.851,0.776,83,modality
+1024,hybrid+rerank,single-section,0.203,0.947,0.842,0.869,0.79,75,scope
+1024,hybrid+rerank,multi-section,0.3,0.75,0.844,0.687,0.643,8,scope
+1024,hybrid+rerank,all,0.212,0.928,0.842,0.851,0.776,83,scope

@@ -31,7 +31,9 @@
   is not full layout analysis: verify table-derived answers (tagged `Table` in citations)
   against the source.
 - **Model quality.** Answer quality depends heavily on the local model; small models can
-  hallucinate, especially on very technical content.
+  hallucinate, especially on very technical content. With Llama 3 8B, answers to table
+  questions are correct only 0.43 of the time although the right table is retrieved for
+  14 of 15 (see [Evaluation](evaluation.md#answer-correctness)).
 
 ## Future work
 
@@ -48,9 +50,14 @@
   refusal; answer correctness so far only covers answerable ones.
 - Investigate the Lane Support Systems table and the AEB acceleration-filter page that no
   retriever finds, and grow the testset with questions written by real users.
-- Run the citation-accuracy and answer-correctness evaluation (`--with-correctness`)
-  across setups with the local LLM, and the RAGAS faithfulness/answer-relevancy sweep (`--with-generation`) once an
-  OpenAI API budget for the GPT-4o-mini judge is available.
+- Improve answers on range tables, where the model puts a value in the wrong band: try a
+  larger model, or a prompt that asks it to quote the matching row before answering.
+- Stop the model from citing page numbers printed in the passage text: label passages so
+  the PDF page can't be confused with the printed one, or strip printed page numbers.
+- Run the citation-accuracy and answer-correctness evaluation for the other chunk sizes
+  and retrievers (so far only the default setup), and the RAGAS faithfulness /
+  answer-relevancy sweep (`--with-generation`) once an OpenAI API budget for the
+  GPT-4o-mini judge is available.
 - Implement confidence scoring (e.g. based on similarity or reranker scores) and display it
   alongside answers.
 - Support multiple document collections (e.g. "regulations", "test protocols",

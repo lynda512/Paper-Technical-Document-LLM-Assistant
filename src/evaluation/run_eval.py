@@ -6,6 +6,7 @@ Usage:
     python -m src.evaluation.run_eval --testset testset.json --k 5 --with-citations    # answers with the local LLM, scores cited pages
     python -m src.evaluation.run_eval --testset testset.json --k 5 --with-correctness  # also grades answers against ground_truth
     python -m src.evaluation.run_eval --testset testset.json --k 5 --with-generation   # adds Ragas (costs API calls)
+    python -m src.evaluation.run_eval ... --with-citations --resume  # reuses answers already in <out>_per_question.csv
 
 testset.json format (one entry per question):
 [
@@ -219,12 +220,71 @@ def summarize_citations(scored) -> dict:
     }
 
 
+GRADE_FIELDS = ("verdict", "correctness", "judge_reason", "judge_error")
+
+
+def answer_key(chunk_size, retriever_type, ex) -> tuple:
+    """Identifies one question's answer within one setup, in a run and in a saved file."""
+    ident = ex.get("id")
+    if not isinstance(ident, str) or not ident:  # a saved file reads a missing id as NaN
+        ident = ex["question"]
+    return int(chunk_size), str(retriever_type), ident
+
+
+def _is_true(value) -> bool:
+    return value is True or str(value).strip().lower() == "true"
+
+
+def load_saved_answers(path: Path) -> dict:
+    """
+    Answers to reuse from an earlier run's per-question file, keyed by answer_key().
+    Only answers the LLM actually produced are kept, so failed questions are asked again.
+    A saved grade is kept with its answer unless the judge failed on it.
+    """
+    if not path.exists():
+        return {}
+    df = pd.read_csv(path)
+    if "answer" not in df.columns:
+        return {}
+    saved = {}
+    for rec in df.to_dict("records"):
+        answer = rec.get("answer")
+        if not isinstance(answer, str) or not answer.strip() or _is_true(rec.get("llm_error")):
+            continue
+        entry = {"answer": answer}
+        if isinstance(rec.get("verdict"), str) and not _is_true(rec.get("judge_error")):
+            entry["grade"] = {f: rec.get(f) for f in GRADE_FIELDS}
+            entry["grade"]["judge_error"] = False
+            entry["grade"]["judge_reason"] = str(entry["grade"]["judge_reason"] or "")
+        saved[answer_key(rec["chunk_size"], rec["retriever"], rec)] = entry
+    return saved
+
+
+def keep_unreached(per_question: pd.DataFrame, previous) -> pd.DataFrame:
+    """
+    per_question plus the rows of an earlier run's file that this run hasn't reached, so a
+    resumed run that stops again doesn't drop answers saved further down the file.
+    """
+    if previous is None or previous.empty:
+        return per_question
+    reached = {answer_key(r["chunk_size"], r["retriever"], r) for r in per_question.to_dict("records")}
+    unreached = [answer_key(r["chunk_size"], r["retriever"], r) not in reached
+                 for r in previous.to_dict("records")]
+    return pd.concat([per_question, previous[unreached]], ignore_index=True)
+
+
 def run_config(testset, chunk_size, retriever_type, k, with_generation, evaluator, papers_dir, store_dir,
-               with_citations=False, judge=None):
+               with_citations=False, judge=None, saved_answers=None, on_answer=None):
     """
     Returns (summary row, per-question records) for one chunk size x retriever setup.
     With a `judge` (CorrectnessJudge), every answer is also graded against ground_truth.
+
+    saved_answers (from load_saved_answers) skips the LLM for questions already answered:
+    retrieval still runs and the saved answer is scored again, so only generation (and a
+    saved grade) is reused. on_answer(records) is called after every answer, so the caller
+    can save progress.
     """
+    saved_answers = saved_answers or {}
     pipe = build_pipeline(chunk_size, retriever_type, papers_dir, store_dir, testset_docs(testset))
     scored, graded = [], []
     consecutive_errors = 0
@@ -261,15 +321,27 @@ def run_config(testset, chunk_size, retriever_type, k, with_generation, evaluato
         })
 
         if with_generation or with_citations or judge is not None:
-            response = pipe.answer(ex["question"], chunks)
+            saved = saved_answers.get(answer_key(chunk_size, retriever_type, ex))
+            asked = not saved  # did this question reach the LLM or the judge?
+            if saved:
+                response = {"status": "success", "answer": saved["answer"]}
+            else:
+                response = pipe.answer(ex["question"], chunks)
             scored.append(score_answer(response, gt, chunks))
             records[-1].update(scored[-1])
             failed, failure = scored[-1]["llm_error"], response.get("answer", "")
             if judge is not None and not failed and ex.get("ground_truth"):
-                graded.append(judge.grade(ex["question"], ex["ground_truth"], response["answer"]))
+                grade = saved.get("grade") if saved else None
+                asked = asked or grade is None
+                graded.append(grade or judge.grade(ex["question"], ex["ground_truth"], response["answer"]))
                 records[-1].update(graded[-1])
                 failed, failure = graded[-1]["judge_error"], graded[-1]["judge_reason"]
-            consecutive_errors = consecutive_errors + 1 if failed else 0
+            if on_answer is not None:
+                on_answer(records)
+            # A reused answer says nothing about the LLM now: it neither counts nor resets the run
+            # of failures, so a model that is broken from the start still stops the run early.
+            if asked:
+                consecutive_errors = consecutive_errors + 1 if failed else 0
             if consecutive_errors >= MAX_CONSECUTIVE_LLM_ERRORS:
                 # Keep what was answered so far; main() saves it and stops the sweep.
                 stopped_early = (
@@ -318,6 +390,9 @@ def main():
     ap.add_argument("--judge-model", default=None,
                     help="Model the judge uses on the same LLM server (default: LLM_MODEL_NAME). "
                          "A different model than the one answering avoids grading its own answers")
+    ap.add_argument("--resume", action="store_true",
+                    help="Reuse the answers (and grades) already saved in <out>_per_question.csv and "
+                         "only ask the LLM the questions still missing or failed")
     ap.add_argument("--chunk-sizes", nargs="+", type=int, default=CHUNK_SIZES,
                     help="Chunk sizes to sweep (default: %(default)s)")
     ap.add_argument("--out", default="results.csv")
@@ -327,8 +402,26 @@ def main():
                     help="Retriever setups to compare (default: all)")
     args = ap.parse_args()
 
+    answering = args.with_citations or args.with_correctness or args.with_generation
+    if args.resume and not answering:
+        ap.error("--resume reuses saved answers: use it with --with-citations or --with-correctness")
+    if args.resume and args.with_generation:
+        ap.error("--resume can't be used with --with-generation: Ragas needs each answer's passages, "
+                 "which aren't saved")
+
     with open(args.testset, encoding="utf-8") as f:
         testset = json.load(f)
+
+    out = Path(args.out)
+    per_question_path = out.with_name(f"{out.stem}_per_question.csv")
+    saved_answers = load_saved_answers(per_question_path) if args.resume else {}
+    previous = pd.read_csv(per_question_path) if saved_answers else None
+
+    def save_per_question(recs):
+        keep_unreached(pd.DataFrame(recs), previous).round(3).to_csv(per_question_path, index=False)
+    if args.resume:
+        print(f"Resuming: reusing {len(saved_answers)} saved answer(s) from {per_question_path}"
+              if saved_answers else f"Resuming: no saved answers in {per_question_path}, starting fresh")
 
     evaluator = None
     if args.with_generation:
@@ -348,8 +441,11 @@ def main():
     for cs in args.chunk_sizes:
         for rt in args.retrievers:
             print(f"Running chunk_size={cs}, retriever={rt} ...")
-            row, recs = run_config(testset, cs, rt, args.k, args.with_generation, evaluator, papers_dir,
-                                   store_dir, with_citations=args.with_citations, judge=judge)
+            done = list(records)  # earlier setups' records, kept in every progress save
+            row, recs = run_config(
+                testset, cs, rt, args.k, args.with_generation, evaluator, papers_dir, store_dir,
+                with_citations=args.with_citations, judge=judge, saved_answers=saved_answers,
+                on_answer=(lambda recs, done=done: save_per_question(done + recs)) if answering else None)
             rows.append(row)
             records.extend(recs)
             if row.get("stopped_early"):
@@ -357,14 +453,12 @@ def main():
         if rows and rows[-1].get("stopped_early"):
             break
 
-    out = Path(args.out)
     results = pd.DataFrame(rows).round(3)
     results.to_csv(out, index=False)
     print("\n", results.to_string(index=False))
 
     per_question = pd.DataFrame(records)
-    per_question_path = out.with_name(f"{out.stem}_per_question.csv")
-    per_question.round(3).to_csv(per_question_path, index=False)
+    save_per_question(records)
     saved = [out, per_question_path]
 
     breakdowns = [summarize_by(per_question, col, args.k) for col in BREAKDOWNS
@@ -385,7 +479,9 @@ def main():
 
     print("\nSaved to " + ", ".join(str(x) for x in saved))
     if rows and rows[-1].get("stopped_early"):
-        sys.exit(f"\nStopped early, results above are partial: {rows[-1]['stopped_early']}")
+        again = "the same command" + (" with --resume" if not args.resume else "")
+        sys.exit(f"\nStopped early, results above are partial: {rows[-1]['stopped_early']}\n"
+                 f"Fix the LLM, then run {again} to continue where it stopped.")
 
 
 if __name__ == "__main__":

@@ -27,7 +27,8 @@ loaded, but every chat request returns HTTP 400 until the model is reloaded.
 - **Long eval runs** (`--with-citations`, `--with-correctness`, `--with-generation`) stop
   after 3 consecutive LLM failures, rather than failing every remaining question. The
   questions answered so far are still saved, and the run exits with an error that says
-  the results are partial.
+  the results are partial. Reload the model and run the same command with `--resume` to
+  continue: saved answers are reused, and only missing or failed questions are asked again.
 
 ## Integrated GPUs crash more often
 

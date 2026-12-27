@@ -98,6 +98,12 @@ Retrieval on 83 Euro NCAP questions, k = 5, chunk size 1024 (default):
 - The clear gap is questions spanning two sections (recall 0.75 at chunk size 1024),
   which call for query decomposition.
 
+Answers from Llama 3 8B on the same 83 questions, graded against reference answers by a
+Mistral 7B judge: **correctness 0.78**, and citation accuracy 0.78 (share of cited pages
+that are labelled answer pages).
+Text questions score 0.92 but tables only 0.43: the right table is retrieved, then the
+model reads the wrong row.
+
 Full method, all chunk sizes, breakdowns and caveats: [docs/evaluation.md](docs/evaluation.md).
 
 ---

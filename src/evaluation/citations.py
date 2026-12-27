@@ -11,8 +11,15 @@ from typing import Iterable, Optional, Set
 
 # [Source: file.pdf, Page: 12]  [Table: file.pdf, Page: 3]  [Source: file.pdf, Pages: 4, 5]
 # [Source: file.pdf, Page 7-8]  -- label, document, then one or more pages or ranges.
+# Models also merge several labels into one bracket, separated by semicolons:
+# [Source: a.pdf, Page: 7; Source: b.pdf, Page: 16]
+_ONE_SOURCE = (r"(?:Source|Table)\s*:\s*(?P<doc>[^\],;]+?)\s*,\s*Pages?\s*:?\s*"
+               r"(?P<pages>\d+(?:\s*(?:,|-|–|and)\s*\d+)*)")
+SOURCE_RE = re.compile(_ONE_SOURCE, re.IGNORECASE)
+# A whole bracket of one or more labels (also what strip_citations removes).
 CITATION_RE = re.compile(
-    r"\[\s*(?:Source|Table)\s*:\s*(?P<doc>[^\],]+?)\s*,\s*Pages?\s*:?\s*(?P<pages>\d+(?:\s*(?:,|-|–|and)\s*\d+)*)\s*\]",
+    r"\[\s*" + _ONE_SOURCE.replace("?P<doc>", "?:").replace("?P<pages>", "?:")
+    + r"(?:\s*;\s*" + _ONE_SOURCE.replace("?P<doc>", "?:").replace("?P<pages>", "?:") + r")*\s*;?\s*\]",
     re.IGNORECASE,
 )
 
@@ -40,7 +47,8 @@ def parse_citations(answer: str) -> Set[str]:
     """All pages the answer cites, as "doc:page" keys."""
     return {
         f"{_normalize_doc(m['doc'])}:{page}"
-        for m in CITATION_RE.finditer(answer or "")
+        for bracket in CITATION_RE.finditer(answer or "")
+        for m in SOURCE_RE.finditer(bracket.group(0))
         for page in _expand_pages(m["pages"])
     }
 

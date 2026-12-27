@@ -218,6 +218,8 @@ by the configured local LLM (see [Configuration](../README.md#configuration)), a
 pages (`src/evaluation/citations.py`) and compared with the testset labels. Stray spaces
 the model adds around `_`, `.` or `-` in a file name (`EuroNCAP_ SA_…`) are removed before
 matching; without this, 3 of the first 11 Llama 3 answers scored 0 for correct citations.
+Several labels merged into one bracket (`[Source: a.pdf, Page: 7; Source: b.pdf, Page: 16]`)
+are read as separate citations.
 
 ```
 python -m src.evaluation.run_eval --testset data/testset_euroncap.json --k 5 \
@@ -236,7 +238,44 @@ per question on a laptop, so restrict the sweep to one setup as above. A run sto
 3 consecutive LLM failures and keeps the partial results (see
 [Troubleshooting](troubleshooting.md)).
 
-*Results: not yet run on the 83-question testset.*
+**Resuming a run.** The per-question file is saved after every answer. After a stop or a
+crash, reload the model and run the same command with `--resume`: answers already in
+`*_per_question.csv` are reused and only missing or failed questions go to the LLM.
+Retrieval and citation scoring still run for every question, so a reused answer is scored
+with the current code. With `--with-correctness`, saved grades are reused too, and answers
+the judge failed on are graded again. `--resume` can't be combined with `--with-generation`,
+because RAGAS needs each answer's passages, which aren't saved. In the first full attempt,
+Llama 3 8B on the Iris Xe laptop broke after 13 of 83 questions, so expect to resume a few
+times.
+
+### Results
+
+Llama 3 8B Instruct (LM Studio), hybrid + rerank, chunk size 1024, k = 5, all 83 questions:
+
+| citation_accuracy | cited_share | citations_in_context | llm_errors |
+|---|---|---|---|
+| 0.776 | 0.916 | 0.934 | 0 |
+
+| modality | n | citation_accuracy |
+|---|---|---|
+| text | 53 | 0.837 |
+| table | 15 | 0.773 |
+| formula | 11 | 0.556 |
+| diagram | 4 | 0.500 |
+
+- **Most answers cite the right page.** Of the 76 answers that cite anything, 56 cite only
+  labelled pages, 6 mix labelled and other pages, and 14 cite none of the labelled pages.
+- **Citations follow retrieval.** When a labelled page is in the top 5, citation accuracy is
+  0.80; for the 4 questions where retrieval missed, every citation is wrong.
+- **Printed page numbers mislead the model.** 5 answers cite a page that wasn't retrieved.
+  In the cases checked, the model copied the page number printed in the passage text
+  instead of the PDF page in the label (Far Side protocol: PDF page 5 is printed "3", and
+  the answer cites page 3).
+- **The score is a lower bound.** Labels mark where the answer is stated, not every page
+  that states it: ncap-024 cites page 8, which repeats the "18 points" from labelled page 7,
+  and scores 0.
+- **7 answers cite nothing the parser reads:** 3 are refusals, 2 give no source, and 2 use
+  a label of their own (`[Citation: …]`, `(Source: …)`).
 
 ## Answer correctness
 
@@ -286,6 +325,7 @@ at a time:
 
 ```
 # 1. Only the answering model loaded: generate and save the answers
+#    (if it stops, reload the model and repeat this command with --resume)
 python -m src.evaluation.run_eval --testset data/testset_euroncap.json --k 5 \
   --chunk-sizes 1024 --retrievers hybrid+rerank --with-citations --out answers.csv
 
@@ -308,7 +348,39 @@ produce in step 1 are skipped.
   system messages (Mistral 7B Instruct: "Only user and assistant roles are supported"),
   so the judge sends no system message and works with any chat model.
 
-*Results: not yet run on the 83-question testset.*
+### Results
+
+Answers from Llama 3 8B Instruct (hybrid + rerank, chunk size 1024, k = 5), graded in a
+second pass by Mistral 7B Instruct v0.3, all 83 questions:
+
+| correctness | correct | partial | incorrect | refused | judge_errors |
+|---|---|---|---|---|---|
+| **0.777** | 62 (75%) | 5 (6%) | 11 (13%) | 5 (6%) | 0 |
+
+| group | n | correctness |
+|---|---|---|
+| text | 53 | 0.915 |
+| table | 15 | 0.433 |
+| formula | 11 | 0.545 |
+| diagram | 4 | 0.875 |
+| single-section | 75 | 0.793 |
+| multi-section | 8 | 0.625 |
+| lookup / paraphrase / acronym | 55 / 18 / 10 | 0.764 / 0.778 / 0.850 |
+
+- **Tables fail at generation, not retrieval.** A labelled page was in the top 5 for 14 of
+  the 15 table questions, but only 6 were answered correctly. The model lists a table's
+  bands correctly, then puts the value in the wrong one: a score of 5 points is called
+  "Marginal" instead of "Adequate" (ncap-022), HIC15 1200 "Brown" instead of "Orange"
+  (ncap-063), a grid point score of 0.6 "Yellow" instead of "Orange" (ncap-064).
+- **Retrieval still sets the ceiling.** Correctness is 0.81 on the 79 questions where a
+  labelled page was retrieved and 0.13 on the 4 where it wasn't.
+- **The model refuses answers it was given.** 4 of the 5 refusals (ncap-032, 056, 058, 062)
+  had a labelled page in the top 5.
+- **The judge is slightly strict.** A hand check of 28 verdicts found all 12 sampled
+  "correct" verdicts right. Of the 16 "incorrect" or "partial" ones, 1 is a clear judge
+  error (ncap-070 matches the reference), and 3 that are partly right were marked
+  "incorrect" where the rubric says "partial" (ncap-011, 060, 078). With those 4 corrected,
+  correctness is about 0.81, so treat 0.78 as a conservative figure.
 
 ## Generation quality (RAGAS)
 

@@ -40,3 +40,9 @@ def test_citation_accuracy_is_share_of_cited_pages_that_are_relevant():
     assert citation_accuracy({"a.pdf:5", "a.pdf:6"}, relevant) == 0.5
     assert citation_accuracy({"c.pdf:1"}, relevant) == 0.0
     assert citation_accuracy(set(), relevant) is None
+
+
+def test_parses_several_sources_merged_into_one_bracket():
+    answer = ("Filtered with a Butterworth filter [Source: a.pdf, Page: 7; Source: b.pdf, Pages: 16, 17; "
+              "Table: c.pdf, Page: 2].")
+    assert parse_citations(answer) == {"a.pdf:7", "b.pdf:16", "b.pdf:17", "c.pdf:2"}

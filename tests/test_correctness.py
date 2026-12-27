@@ -40,6 +40,7 @@ def test_the_system_prompts_refusal_is_recognised():
 
 def test_strip_citations_removes_labels_only():
     assert strip_citations("It is 40 km/h [Source: a.pdf, Page: 5] or less.") == "It is 40 km/h or less."
+    assert strip_citations("10 Hz [Source: a.pdf, Page: 7; Source: b.pdf, Page: 16] cut-off.") == "10 Hz cut-off."
 
 
 def test_grade_scores_judge_verdict_and_hides_citations_from_it():
