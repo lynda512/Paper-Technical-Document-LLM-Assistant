@@ -101,13 +101,13 @@ tables split into row groups:
 | chunk_size | retriever | precision@5 | recall@5 | mrr@5 | ndcg@5 |
 |---|---|---|---|---|---|
 | 256  | dense         | 0.183 | 0.795 | 0.676 | 0.695 |
-| 256  | hybrid        | 0.188 | 0.843 | 0.726 | 0.743 |
+| 256  | hybrid        | 0.188 | 0.843 | 0.724 | 0.742 |
 | 256  | hybrid+rerank | 0.212 | **0.934** | 0.824 | 0.837 |
-| 512  | dense         | 0.178 | 0.783 | 0.667 | 0.688 |
-| 512  | hybrid        | 0.202 | 0.886 | 0.729 | 0.762 |
+| 512  | dense         | 0.178 | 0.783 | 0.671 | 0.691 |
+| 512  | hybrid        | 0.202 | 0.886 | 0.732 | 0.765 |
 | 512  | hybrid+rerank | 0.207 | 0.904 | 0.820 | 0.826 |
-| 1024 | dense         | 0.178 | 0.777 | 0.675 | 0.693 |
-| 1024 | hybrid        | 0.198 | 0.880 | 0.742 | 0.762 |
+| 1024 | dense         | 0.178 | 0.777 | 0.677 | 0.694 |
+| 1024 | hybrid        | 0.198 | 0.880 | 0.738 | 0.759 |
 | **1024** | **hybrid+rerank** | **0.212** | **0.928** | **0.842** | **0.851** |
 
 **Findings**
@@ -151,6 +151,12 @@ So truncation was not what limited table retrieval: the cross-encoder already re
 full table text. Splitting stays, since it costs nothing in accuracy and every table
 piece now reaches the embedder whole.
 
+**Effect of symbol-font decoding.** Signs such as `≥` and `≤` used to be extracted as
+private-use codes (see [Architecture](architecture.md#ingestion)). Decoding them left
+hybrid+rerank unchanged at every chunk size; dense and hybrid MRR moved by at most 0.004.
+Their value is in what the model reads, not in what is retrieved (see
+[Answer correctness](#answer-correctness)).
+
 ## Breakdowns
 
 Recall@5 / MRR@5 at chunk size 1024 (all sizes are in `*_breakdown.csv`):
@@ -158,23 +164,23 @@ Recall@5 / MRR@5 at chunk size 1024 (all sizes are in `*_breakdown.csv`):
 | group (n) | dense | hybrid | hybrid+rerank |
 |---|---|---|---|
 | *question type* | | | |
-| lookup (55)     | 0.727 / 0.629 | 0.855 / 0.683 | 0.927 / 0.839 |
+| lookup (55)     | 0.727 / 0.632 | 0.855 / 0.677 | 0.927 / 0.839 |
 | paraphrase (18) | 0.861 / 0.780 | 0.944 / 0.889 | 0.944 / 0.861 |
 | acronym (10)    | 0.900 / 0.742 | 0.900 / 0.803 | 0.900 / 0.825 |
 | *modality* | | | |
-| text (53)       | 0.811 / 0.696 | 0.906 / 0.773 | 0.953 / 0.862 |
-| table (15)      | 0.767 / 0.611 | 0.900 / 0.671 | 0.900 / 0.900 |
+| text (53)       | 0.811 / 0.696 | 0.906 / 0.763 | 0.953 / 0.862 |
+| table (15)      | 0.767 / 0.622 | 0.900 / 0.682 | 0.900 / 0.900 |
 | formula (11)    | 0.545 / 0.545 | 0.682 / 0.598 | 0.818 / 0.705 |
 | diagram (4)     | 1.000 / 1.000 | 1.000 / 1.000 | 1.000 / 0.750 |
 | *scope* | | | |
-| single-section (75) | 0.813 / 0.698 | 0.920 / 0.748 | 0.947 / 0.842 |
+| single-section (75) | 0.813 / 0.700 | 0.920 / 0.744 | 0.947 / 0.842 |
 | multi-section (8)   | 0.438 / 0.462 | 0.500 / 0.688 | 0.750 / 0.844 |
 
 - **Paraphrased questions are not harder.** Hybrid + reranking reaches recall 0.94–1.0
   on them at every chunk size, so the gain does not depend on reusing the documents'
   wording. The reranker doesn't improve their ranking, though: at 512 it ties with hybrid
   on MRR, and at 1024 hybrid without it ranks them higher.
-- **Tables gain most from reranking.** At 1024, MRR on table questions rises from 0.61
+- **Tables gain most from reranking.** At 1024, MRR on table questions rises from 0.62
   (dense) to 0.90. Flattened table text embeds poorly, even when split so nothing is
   truncated, but the cross-encoder reads it well enough to rank it first.
 - **Formulas are the weakest modality, and they depend on chunk size.** At 256, hybrid +
@@ -254,14 +260,18 @@ Llama 3 8B Instruct (LM Studio), hybrid + rerank, chunk size 1024, k = 5, all 83
 
 | citation_accuracy | cited_share | citations_in_context | llm_errors |
 |---|---|---|---|
-| 0.776 | 0.916 | 0.934 | 0 |
+| 0.811 | 0.904 | 0.971 | 0 |
 
 | modality | n | citation_accuracy |
 |---|---|---|
-| text | 53 | 0.837 |
-| table | 15 | 0.773 |
-| formula | 11 | 0.556 |
+| text | 53 | 0.879 |
+| table | 15 | 0.850 |
+| formula | 11 | 0.550 |
 | diagram | 4 | 0.500 |
+
+These are from the current prompt and ingestion. Before the table changes (see
+[Effect of the table changes](#effect-of-the-table-changes)), citation accuracy was 0.776 and
+citations_in_context 0.934. The findings below were checked on that earlier run.
 
 - **Most answers cite the right page.** Of the 76 answers that cite anything, 56 cite only
   labelled pages, 6 mix labelled and other pages, and 14 cite none of the labelled pages.
@@ -355,32 +365,62 @@ second pass by Mistral 7B Instruct v0.3, all 83 questions:
 
 | correctness | correct | partial | incorrect | refused | judge_errors |
 |---|---|---|---|---|---|
-| **0.777** | 62 (75%) | 5 (6%) | 11 (13%) | 5 (6%) | 0 |
+| **0.843** | 68 (82%) | 4 (5%) | 7 (8%) | 4 (5%) | 0 |
 
-| group | n | correctness |
-|---|---|---|
-| text | 53 | 0.915 |
-| table | 15 | 0.433 |
-| formula | 11 | 0.545 |
-| diagram | 4 | 0.875 |
-| single-section | 75 | 0.793 |
-| multi-section | 8 | 0.625 |
-| lookup / paraphrase / acronym | 55 / 18 / 10 | 0.764 / 0.778 / 0.850 |
+| group | n | correctness | before the table changes |
+|---|---|---|---|
+| text | 53 | 0.915 | 0.915 |
+| table | 15 | **0.600** | 0.433 |
+| formula | 11 | **0.773** | 0.545 |
+| diagram | 4 | 1.000 | 0.875 |
+| single-section | 75 | 0.860 | 0.793 |
+| multi-section | 8 | 0.688 | 0.625 |
+| lookup / paraphrase / acronym | 55 / 18 / 10 | 0.845 / 0.917 / 0.700 | 0.764 / 0.778 / 0.850 |
 
-- **Tables fail at generation, not retrieval.** A labelled page was in the top 5 for 14 of
-  the 15 table questions, but only 6 were answered correctly. The model lists a table's
-  bands correctly, then puts the value in the wrong one: a score of 5 points is called
-  "Marginal" instead of "Adequate" (ncap-022), HIC15 1200 "Brown" instead of "Orange"
-  (ncap-063), a grid point score of 0.6 "Yellow" instead of "Orange" (ncap-064).
-- **Retrieval still sets the ceiling.** Correctness is 0.81 on the 79 questions where a
-  labelled page was retrieved and 0.13 on the 4 where it wasn't.
-- **The model refuses answers it was given.** 4 of the 5 refusals (ncap-032, 056, 058, 062)
-  had a labelled page in the top 5.
-- **The judge is slightly strict.** A hand check of 28 verdicts found all 12 sampled
-  "correct" verdicts right. Of the 16 "incorrect" or "partial" ones, 1 is a clear judge
-  error (ncap-070 matches the reference), and 3 that are partly right were marked
-  "incorrect" where the rubric says "partial" (ncap-011, 060, 078). With those 4 corrected,
-  correctness is about 0.81, so treat 0.78 as a conservative figure.
+- **Tables are still the weakest modality.** A labelled page is in the top 5 for 14 of
+  the 15 table questions, and 9 are answered correctly. Of the other 6, 3 are refusals
+  (ncap-020, 058, 062; 020 is the one whose table is never retrieved), and 3 are wrong:
+  the model mixes in a range from another protocol (ncap-011), gives only one of two
+  limits (ncap-060), or never names the verdict (ncap-022).
+- **Retrieval still sets the ceiling.** Correctness is 0.87 on the 79 questions where a
+  labelled page was retrieved and 0.25 on the 4 where it wasn't.
+- **The model still refuses answers it was given.** 3 of the 4 refusals (ncap-032, 058,
+  062) had a labelled page in the top 5.
+- **The judge is slightly strict.** In a hand check of all 11 "incorrect" and "partial"
+  verdicts, 3 partly right answers were marked "incorrect" where the rubric says
+  "partial" (ncap-011, 060, 079; 079 gives the right 0.25 points). With those corrected,
+  correctness is about 0.86, so treat 0.84 as a conservative figure.
+
+### Effect of the table changes
+
+The run above uses two changes aimed at table answers. Before them, correctness was
+**0.777** (62 correct, 5 partial, 11 incorrect, 5 refused) and only 6 of 15 table questions
+were answered correctly.
+
+- **Symbol-font decoding.** The model now reads `0 points ≥ 2.62kN` where it used to see
+  `0 points  2.62kN` with the sign missing.
+- **Three prompt rules** (`src/llm/prompts.py`): answer from the protocol the question
+  names; read tables that arrive one cell per line as tables; for "which band does this
+  value fall in" questions, check the value against each band's lower and upper bound.
+
+13 of 83 verdicts changed: 9 improved and 4 got worse.
+
+- **Band questions improved.** HIC15 1200 is now "Orange" (ncap-063), a grid point score
+  of 0.6 "Orange" (ncap-064), and the COP head-contact limits are complete (ncap-059).
+  Formula questions gained most: the lateral-offset equation (ncap-056) is no longer
+  refused, and the VRU headform worked example (ncap-080) is answered correctly.
+- **Some answers got worse.** ncap-015 now describes CCFhol from the wrong passage (a lane
+  change by the target vehicle), and ncap-077 names the wrong verdict for 5 points.
+  ncap-079 is a judge error (see above). These are why acronym questions fell from 0.85
+  to 0.70 (1.5 of 10 questions).
+- **The model doesn't show its band check.** The prompt asks for a one-line check such
+  as `0.6: 0.500 ≤ 0.6 < 0.750 → Orange`, but no answer contains one, and answers are no
+  longer than before (median 299 characters, against 300). The rule still changed which
+  band was named.
+- **Treat the gain as approximate.** With 13 changed verdicts and a noisy 7B judge, part
+  of the +0.07 may be chance; the table and formula gains (2.5 questions each) are the
+  clearest. Retrieval didn't change for the default setup, so the gain comes from the
+  model's reading, not from finding different pages.
 
 ## Generation quality (RAGAS)
 

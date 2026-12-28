@@ -32,8 +32,8 @@
   against the source.
 - **Model quality.** Answer quality depends heavily on the local model; small models can
   hallucinate, especially on very technical content. With Llama 3 8B, answers to table
-  questions are correct only 0.43 of the time although the right table is retrieved for
-  14 of 15 (see [Evaluation](evaluation.md#answer-correctness)).
+  questions score 0.60 although the right table is retrieved for 14 of 15: the model still
+  refuses some tables it was given, or mixes in values from another protocol (see [Evaluation](evaluation.md#answer-correctness)).
 
 ## Future work
 
@@ -50,8 +50,8 @@
   refusal; answer correctness so far only covers answerable ones.
 - Investigate the Lane Support Systems table and the AEB acceleration-filter page that no
   retriever finds, and grow the testset with questions written by real users.
-- Improve answers on range tables, where the model puts a value in the wrong band: try a
-  larger model, or a prompt that asks it to quote the matching row before answering.
+- Improve table answers further (0.60 today): try a larger model, or improve extraction
+  of the borderless tables that arrive one cell per line, which the model often refuses.
 - Stop the model from citing page numbers printed in the passage text: label passages so
   the PDF page can't be confused with the printed one, or strip printed page numbers.
 - Run the citation-accuracy and answer-correctness evaluation for the other chunk sizes

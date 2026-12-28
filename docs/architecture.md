@@ -36,6 +36,10 @@ flowchart TD
   split into groups of whole rows, each repeating the header row, so every piece fits
   the embedder's 256-token input and still says what its columns mean. Empty rows are
   dropped.
+- **Symbol-font decoding.** The protocols set signs such as `≥`, `≤`, `°` and check marks
+  in the Symbol and Wingdings fonts, which PyMuPDF extracts as private-use codes
+  (`0 points \uf0b3 2.62kN`). They are decoded by the font of the span they appear in
+  (`0 points ≥ 2.62kN`), in both the page text and its tables.
 - **Recursive chunking.** Text is split at the coarsest boundary that keeps a chunk
   within `CHUNK_SIZE` characters: paragraphs, then lines, sentences and words. Single
   characters are used only for a "word" longer than a chunk. Neighbouring chunks
@@ -61,6 +65,9 @@ flowchart TD
 - Every retrieved chunk is labelled `[Source: <file>, Page: <n>]`, or
   `[Table: <file>, Page: <n>]` for table chunks, and the model is asked to cite those
   labels. The UI lists every supporting passage under "View Source Citations".
+- The system prompt also tells the model to answer from the protocol a question names,
+  to read tables that arrive one cell per line as tables, and to check a value against
+  each band's bounds before naming the colour, verdict or score it gets.
 - The pipeline logs retrieval size, context length and end-to-end latency. The
   Streamlit footer shows latency and evidence count per query.
 
@@ -84,7 +91,8 @@ the question box first, so a misheard scenario code can be corrected.
 | `src/retrieval/retriever.py` | `ChromaRetriever`: the same interface on Chroma. |
 | `src/retrieval/hybrid.py` | `HybridRetriever`: dense + BM25 → RRF → optional reranker, same interface. Its BM25 index is rebuilt from the vector store on startup. |
 | `src/retrieval/bm25.py`, `fusion.py`, `reranker.py` | `BM25Retriever`, `reciprocal_rank_fusion()`, `CrossEncoderReranker`. |
-| `src/llm/prompts.py` | `SYSTEM_PROMPT` (answer only from context, cite sources) and `build_user_prompt(question, context)`. |
+| `src/ingestion/symbol_fonts.py` | `decode_page_symbols(page, *texts)`: replaces Symbol/Wingdings private-use codes with the characters they stand for, by font. |
+| `src/llm/prompts.py` | `SYSTEM_PROMPT` (answer only from context, cite sources, read tables and band limits) and `build_user_prompt(question, context)`. |
 | `src/llm/client.py` | `LLMClient`: HTTP client for the local LLM, with broken-model detection (see [Troubleshooting](troubleshooting.md)). |
 | `src/asr/transcriber.py` | `load_wav(data)` → 16 kHz mono float audio; `WhisperTranscriber.transcribe(audio)`. |
 | `src/config.py` | `Settings` (`pydantic-settings`): all settings in one typed class, validated at startup. `settings.rag_config()` builds the pipeline config. |

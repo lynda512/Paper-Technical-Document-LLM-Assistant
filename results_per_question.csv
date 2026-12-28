@@ -57,7 +57,7 @@ chunk_size,retriever,question_type,modality,scope,id,question,precision@5,recall
 256,dense,lookup,formula,single-section,ncap-056,How is the lateral offset d calculated for the AEB motorcyclist oncoming and overtaking test paths?,0.4,1.0,0.5,0.631
 256,dense,lookup,table,single-section,ncap-057,"How many points are available for the fitment of Universal, Semi-universal and OEM recommended child restraints?",0.0,0.0,0.0,0.0
 256,dense,lookup,table,single-section,ncap-058,"In the motorcycle oncoming test at 72 km/h, what heading angle and d1 value are used for a lateral velocity of 0.4 m/s?",0.2,1.0,0.5,0.631
-256,dense,lookup,table,single-section,ncap-059,What head resultant acceleration limits apply to the Q3 dummy in the frontal impact when there is head contact?,0.2,1.0,0.25,0.431
+256,dense,lookup,table,single-section,ncap-059,What head resultant acceleration limits apply to the Q3 dummy in the frontal impact when there is head contact?,0.2,1.0,0.2,0.387
 256,dense,lookup,table,single-section,ncap-060,What upper neck tension limits apply to the Q3 dummy in the COP frontal impact assessment?,0.2,1.0,0.5,0.631
 256,dense,lookup,table,single-section,ncap-061,What minimum amplitude must the sled acceleration channel cover in the far side sled test?,0.2,1.0,1.0,1.0
 256,dense,lookup,table,single-section,ncap-062,What minimum amplitude must the WorldSID head angular velocity channels cover?,0.2,1.0,1.0,1.0
@@ -78,7 +78,7 @@ chunk_size,retriever,question_type,modality,scope,id,question,precision@5,recall
 256,dense,paraphrase,formula,multi-section,ncap-077,"How is the AEB Car-to-Car total score calculated, and what verdict does a total of 5 points receive?",0.4,1.0,1.0,0.92
 256,dense,lookup,text,multi-section,ncap-078,"What is the default T0 in the AEB Car-to-Car protocol, and how is T0 defined for CCRb?",0.2,0.5,0.5,0.387
 256,dense,acronym,text,multi-section,ncap-079,"What is the CCFhol scenario, and how many points does a head-on scenario earn for a speed reduction of at least 20 km/h?",0.2,0.5,1.0,0.613
-256,dense,lookup,formula,multi-section,ncap-080,"How many points does the VRU headform zone carry, and what headform score does the protocol's worked example reach?",0.2,0.5,0.2,0.237
+256,dense,lookup,formula,multi-section,ncap-080,"How many points does the VRU headform zone carry, and what headform score does the protocol's worked example reach?",0.2,0.5,0.25,0.264
 256,dense,acronym,text,multi-section,ncap-081,"Which dummy is used in the far side sled tests, and which two sled pulses are required?",0.2,0.5,1.0,0.613
 256,dense,lookup,text,multi-section,ncap-082,"How many child restraints must the manufacturer recommend, and how many points does the OEM recommended CRS fitment score carry?",0.0,0.0,0.0,0.0
 256,dense,paraphrase,text,multi-section,ncap-083,"What subsystem impact score is needed for AEB/LSS VRU points, and how many points are available in total for passive VRU protection?",0.4,1.0,1.0,0.85
@@ -163,7 +163,7 @@ chunk_size,retriever,question_type,modality,scope,id,question,precision@5,recall
 256,hybrid,acronym,text,multi-section,ncap-079,"What is the CCFhol scenario, and how many points does a head-on scenario earn for a speed reduction of at least 20 km/h?",0.2,0.5,1.0,0.613
 256,hybrid,lookup,formula,multi-section,ncap-080,"How many points does the VRU headform zone carry, and what headform score does the protocol's worked example reach?",0.0,0.0,0.0,0.0
 256,hybrid,acronym,text,multi-section,ncap-081,"Which dummy is used in the far side sled tests, and which two sled pulses are required?",0.2,0.5,1.0,0.613
-256,hybrid,lookup,text,multi-section,ncap-082,"How many child restraints must the manufacturer recommend, and how many points does the OEM recommended CRS fitment score carry?",0.4,1.0,0.5,0.624
+256,hybrid,lookup,text,multi-section,ncap-082,"How many child restraints must the manufacturer recommend, and how many points does the OEM recommended CRS fitment score carry?",0.4,1.0,0.333,0.544
 256,hybrid,paraphrase,text,multi-section,ncap-083,"What subsystem impact score is needed for AEB/LSS VRU points, and how many points are available in total for passive VRU protection?",0.4,1.0,1.0,0.92
 256,hybrid+rerank,lookup,text,single-section,ncap-001,What weight does Adult Occupant Protection carry in the Euro NCAP overall rating for 2020-2024?,0.2,1.0,1.0,1.0
 256,hybrid+rerank,lookup,table,single-section,ncap-002,"In 2023-2024, what minimum Pedestrian (VRU) box score is needed for a 5-star rating?",0.2,1.0,1.0,1.0
@@ -306,7 +306,7 @@ chunk_size,retriever,question_type,modality,scope,id,question,precision@5,recall
 512,dense,lookup,formula,single-section,ncap-056,How is the lateral offset d calculated for the AEB motorcyclist oncoming and overtaking test paths?,0.0,0.0,0.0,0.0
 512,dense,lookup,table,single-section,ncap-057,"How many points are available for the fitment of Universal, Semi-universal and OEM recommended child restraints?",0.0,0.0,0.0,0.0
 512,dense,lookup,table,single-section,ncap-058,"In the motorcycle oncoming test at 72 km/h, what heading angle and d1 value are used for a lateral velocity of 0.4 m/s?",0.2,1.0,1.0,1.0
-512,dense,lookup,table,single-section,ncap-059,What head resultant acceleration limits apply to the Q3 dummy in the frontal impact when there is head contact?,0.2,1.0,0.25,0.431
+512,dense,lookup,table,single-section,ncap-059,What head resultant acceleration limits apply to the Q3 dummy in the frontal impact when there is head contact?,0.2,1.0,0.5,0.631
 512,dense,lookup,table,single-section,ncap-060,What upper neck tension limits apply to the Q3 dummy in the COP frontal impact assessment?,0.2,1.0,1.0,1.0
 512,dense,lookup,table,single-section,ncap-061,What minimum amplitude must the sled acceleration channel cover in the far side sled test?,0.2,1.0,1.0,1.0
 512,dense,lookup,table,single-section,ncap-062,What minimum amplitude must the WorldSID head angular velocity channels cover?,0.2,1.0,1.0,1.0
@@ -327,7 +327,7 @@ chunk_size,retriever,question_type,modality,scope,id,question,precision@5,recall
 512,dense,paraphrase,formula,multi-section,ncap-077,"How is the AEB Car-to-Car total score calculated, and what verdict does a total of 5 points receive?",0.4,1.0,1.0,1.0
 512,dense,lookup,text,multi-section,ncap-078,"What is the default T0 in the AEB Car-to-Car protocol, and how is T0 defined for CCRb?",0.0,0.0,0.0,0.0
 512,dense,acronym,text,multi-section,ncap-079,"What is the CCFhol scenario, and how many points does a head-on scenario earn for a speed reduction of at least 20 km/h?",0.2,0.5,1.0,0.613
-512,dense,lookup,formula,multi-section,ncap-080,"How many points does the VRU headform zone carry, and what headform score does the protocol's worked example reach?",0.2,0.5,0.25,0.264
+512,dense,lookup,formula,multi-section,ncap-080,"How many points does the VRU headform zone carry, and what headform score does the protocol's worked example reach?",0.2,0.5,0.333,0.307
 512,dense,acronym,text,multi-section,ncap-081,"Which dummy is used in the far side sled tests, and which two sled pulses are required?",0.2,0.5,1.0,0.613
 512,dense,lookup,text,multi-section,ncap-082,"How many child restraints must the manufacturer recommend, and how many points does the OEM recommended CRS fitment score carry?",0.0,0.0,0.0,0.0
 512,dense,paraphrase,text,multi-section,ncap-083,"What subsystem impact score is needed for AEB/LSS VRU points, and how many points are available in total for passive VRU protection?",0.2,0.5,0.5,0.387
@@ -389,7 +389,7 @@ chunk_size,retriever,question_type,modality,scope,id,question,precision@5,recall
 512,hybrid,lookup,formula,single-section,ncap-056,How is the lateral offset d calculated for the AEB motorcyclist oncoming and overtaking test paths?,0.4,1.0,0.5,0.631
 512,hybrid,lookup,table,single-section,ncap-057,"How many points are available for the fitment of Universal, Semi-universal and OEM recommended child restraints?",0.2,1.0,0.2,0.387
 512,hybrid,lookup,table,single-section,ncap-058,"In the motorcycle oncoming test at 72 km/h, what heading angle and d1 value are used for a lateral velocity of 0.4 m/s?",0.2,1.0,1.0,1.0
-512,hybrid,lookup,table,single-section,ncap-059,What head resultant acceleration limits apply to the Q3 dummy in the frontal impact when there is head contact?,0.2,1.0,0.25,0.431
+512,hybrid,lookup,table,single-section,ncap-059,What head resultant acceleration limits apply to the Q3 dummy in the frontal impact when there is head contact?,0.2,1.0,0.5,0.631
 512,hybrid,lookup,table,single-section,ncap-060,What upper neck tension limits apply to the Q3 dummy in the COP frontal impact assessment?,0.2,1.0,1.0,1.0
 512,hybrid,lookup,table,single-section,ncap-061,What minimum amplitude must the sled acceleration channel cover in the far side sled test?,0.2,1.0,0.5,0.631
 512,hybrid,lookup,table,single-section,ncap-062,What minimum amplitude must the WorldSID head angular velocity channels cover?,0.2,1.0,1.0,1.0
@@ -555,7 +555,7 @@ chunk_size,retriever,question_type,modality,scope,id,question,precision@5,recall
 1024,dense,lookup,formula,single-section,ncap-056,How is the lateral offset d calculated for the AEB motorcyclist oncoming and overtaking test paths?,0.0,0.0,0.0,0.0
 1024,dense,lookup,table,single-section,ncap-057,"How many points are available for the fitment of Universal, Semi-universal and OEM recommended child restraints?",0.0,0.0,0.0,0.0
 1024,dense,lookup,table,single-section,ncap-058,"In the motorcycle oncoming test at 72 km/h, what heading angle and d1 value are used for a lateral velocity of 0.4 m/s?",0.2,1.0,1.0,1.0
-1024,dense,lookup,table,single-section,ncap-059,What head resultant acceleration limits apply to the Q3 dummy in the frontal impact when there is head contact?,0.2,1.0,0.333,0.5
+1024,dense,lookup,table,single-section,ncap-059,What head resultant acceleration limits apply to the Q3 dummy in the frontal impact when there is head contact?,0.2,1.0,0.5,0.631
 1024,dense,lookup,table,single-section,ncap-060,What upper neck tension limits apply to the Q3 dummy in the COP frontal impact assessment?,0.2,1.0,1.0,1.0
 1024,dense,lookup,table,single-section,ncap-061,What minimum amplitude must the sled acceleration channel cover in the far side sled test?,0.2,1.0,1.0,1.0
 1024,dense,lookup,table,single-section,ncap-062,What minimum amplitude must the WorldSID head angular velocity channels cover?,0.2,1.0,1.0,1.0
@@ -602,7 +602,7 @@ chunk_size,retriever,question_type,modality,scope,id,question,precision@5,recall
 1024,hybrid,lookup,table,single-section,ncap-020,What is the maximum total Lane Support Systems score and how is it split?,0.0,0.0,0.0,0.0
 1024,hybrid,paraphrase,text,single-section,ncap-021,What stability control requirement must a vehicle meet to score Lane Support Systems points?,0.2,1.0,1.0,1.0
 1024,hybrid,lookup,table,single-section,ncap-022,What verdict does an AEB Car-to-Car total score of 5 points receive?,0.2,1.0,1.0,1.0
-1024,hybrid,lookup,text,single-section,ncap-023,"In the Safety Assist protocol, how is the Peak Braking Coefficient measured?",0.2,1.0,1.0,1.0
+1024,hybrid,lookup,text,single-section,ncap-023,"In the Safety Assist protocol, how is the Peak Braking Coefficient measured?",0.2,1.0,0.5,0.631
 1024,hybrid,lookup,text,single-section,ncap-024,How many points are available for the headform test zone in VRU protection?,0.0,0.0,0.0,0.0
 1024,hybrid,lookup,text,single-section,ncap-025,How many points are available in total for passive VRU (pedestrian and cyclist impact) protection?,0.2,1.0,0.5,0.631
 1024,hybrid,lookup,text,single-section,ncap-026,What range of headform correction factor is accepted for manufacturer data?,0.2,1.0,0.5,0.631
@@ -638,7 +638,7 @@ chunk_size,retriever,question_type,modality,scope,id,question,precision@5,recall
 1024,hybrid,lookup,formula,single-section,ncap-056,How is the lateral offset d calculated for the AEB motorcyclist oncoming and overtaking test paths?,0.2,1.0,0.333,0.5
 1024,hybrid,lookup,table,single-section,ncap-057,"How many points are available for the fitment of Universal, Semi-universal and OEM recommended child restraints?",0.2,1.0,0.2,0.387
 1024,hybrid,lookup,table,single-section,ncap-058,"In the motorcycle oncoming test at 72 km/h, what heading angle and d1 value are used for a lateral velocity of 0.4 m/s?",0.2,1.0,1.0,1.0
-1024,hybrid,lookup,table,single-section,ncap-059,What head resultant acceleration limits apply to the Q3 dummy in the frontal impact when there is head contact?,0.2,1.0,0.333,0.5
+1024,hybrid,lookup,table,single-section,ncap-059,What head resultant acceleration limits apply to the Q3 dummy in the frontal impact when there is head contact?,0.2,1.0,0.5,0.631
 1024,hybrid,lookup,table,single-section,ncap-060,What upper neck tension limits apply to the Q3 dummy in the COP frontal impact assessment?,0.2,1.0,1.0,1.0
 1024,hybrid,lookup,table,single-section,ncap-061,What minimum amplitude must the sled acceleration channel cover in the far side sled test?,0.2,1.0,0.333,0.5
 1024,hybrid,lookup,table,single-section,ncap-062,What minimum amplitude must the WorldSID head angular velocity channels cover?,0.2,1.0,1.0,1.0
