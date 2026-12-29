@@ -16,7 +16,7 @@
   groups of at most 320 characters, which leaves 5 of 205 table chunks slightly over the
   limit (before splitting, 36 of 62 whole tables were).
 - **One chunk size everywhere.** The app and API chunk at 1024 characters with 256
-  overlap, the setting with the best MRR in the benchmark. With hybrid + reranking, 256
+  overlap, the setting with the best recall and MRR in the benchmark. With hybrid + reranking, 256
   and 512 score within noise of it on recall; 256 is better on formulas, which a small
   chunk doesn't dilute. The eval sweeps 256/512/1024 with the same overlap ratio
   (chunk size / 4).

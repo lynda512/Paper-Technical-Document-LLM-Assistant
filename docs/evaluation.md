@@ -96,36 +96,36 @@ setups are:
 ## Results (k = 5)
 
 83 questions, PDFs cleaned of boilerplate (the default), boundary-aware chunking, long
-tables split into row groups:
+tables split into row groups, symbol-font signs and math letters decoded:
 
 | chunk_size | retriever | precision@5 | recall@5 | mrr@5 | ndcg@5 |
 |---|---|---|---|---|---|
-| 256  | dense         | 0.183 | 0.795 | 0.676 | 0.695 |
-| 256  | hybrid        | 0.188 | 0.843 | 0.724 | 0.742 |
-| 256  | hybrid+rerank | 0.212 | **0.934** | 0.824 | 0.837 |
-| 512  | dense         | 0.178 | 0.783 | 0.671 | 0.691 |
+| 256  | dense         | 0.183 | 0.795 | 0.674 | 0.693 |
+| 256  | hybrid        | 0.188 | 0.843 | 0.722 | 0.740 |
+| 256  | hybrid+rerank | 0.212 | 0.934 | 0.818 | 0.833 |
+| 512  | dense         | 0.178 | 0.783 | 0.669 | 0.690 |
 | 512  | hybrid        | 0.202 | 0.886 | 0.732 | 0.765 |
-| 512  | hybrid+rerank | 0.207 | 0.904 | 0.820 | 0.826 |
-| 1024 | dense         | 0.178 | 0.777 | 0.677 | 0.694 |
-| 1024 | hybrid        | 0.198 | 0.880 | 0.738 | 0.759 |
-| **1024** | **hybrid+rerank** | **0.212** | **0.928** | **0.842** | **0.851** |
+| 512  | hybrid+rerank | 0.210 | 0.916 | 0.823 | 0.831 |
+| 1024 | dense         | 0.178 | 0.777 | 0.674 | 0.692 |
+| 1024 | hybrid        | 0.200 | 0.886 | 0.738 | 0.763 |
+| **1024** | **hybrid+rerank** | **0.214** | **0.940** | **0.845** | **0.857** |
 
 **Findings**
 
 - **Hybrid + reranking wins at every chunk size.** Compared with dense search, recall@5
-  rises by 0.12–0.15 and MRR@5 by 0.15–0.17. Dense search finds no labelled page for
-  about 1 question in 5; the full pipeline for about 1 in 20. This is why hybrid +
+  rises by 0.13–0.16 and MRR@5 by 0.14–0.17. Dense search finds no labelled page for
+  about 1 question in 5; the full pipeline for 3–4 of 83. This is why hybrid +
   reranking is the default.
 - **BM25 and the reranker each contribute.** Adding BM25 to dense lifts recall by
-  0.05–0.10. The reranker then mainly improves ordering: MRR rises by 0.09–0.10 over
+  0.05–0.11. The reranker then mainly improves ordering: MRR rises by 0.09–0.11 over
   hybrid, which puts the right page at rank 1 noticeably more often.
-- **Chunk size matters little once the reranker is on.** 256 has the best recall (0.934)
-  and 1024 has the best MRR (0.842). The recall gap is under 1 question, which is within
-  noise (see caveats). 1024 stays the default: it ranks the answer highest.
+- **Chunk size matters little once the reranker is on.** 1024 has the best recall
+  (0.940) and MRR (0.845), with 256 and 512 within about 2 questions on recall, which is
+  close to noise (see caveats). 1024 stays the default.
 - **NDCG@5 confirms the ranking.** It tracks MRR closely, since most questions need one
   page. Where it adds information is on multi-section questions: hybrid + reranking
-  reaches 0.54–0.69 there, against 0.36–0.45 for dense search, but still far below its
-  0.85–0.87 on single-section questions.
+  reaches 0.54–0.69 there, against 0.36–0.46 for dense search, but still far below its
+  0.86–0.88 on single-section questions.
 
 **Effect of the chunker fix.** These numbers come from the boundary-aware chunker, which
 splits at paragraph, line, sentence and word boundaries. The earlier fixed-width chunker
@@ -157,6 +157,19 @@ hybrid+rerank unchanged at every chunk size; dense and hybrid MRR moved by at mo
 Their value is in what the model reads, not in what is retrieved (see
 [Answer correctness](#answer-correctness)).
 
+**Effect of plain math letters.** The protocols typeset formulas in Unicode math letters
+(`𝐶𝑜𝑟𝑟𝑒𝑐𝑡𝑖𝑜𝑛 𝐹𝑎𝑐𝑡𝑜𝑟`), about 570 characters across four of them. The embedder read
+each such word as `[UNK]`, and BM25 couldn't match it against "correction factor". They
+are now mapped to plain letters (see [Architecture](architecture.md#ingestion)):
+
+- hybrid+rerank at 1024 went from recall@5 0.928 / MRR@5 0.842 to 0.940 / 0.845, and at
+  512 from 0.904 / 0.820 to 0.916 / 0.823. At 256 recall is unchanged (0.934) and MRR fell
+  from 0.824 to 0.818: the CCFtap score question (ncap-014) dropped from rank 1 to 2.
+- The VRU correction factor (ncap-054) is now found at 512 and 1024, at rank 4, which
+  lifts formula recall at 1024 from 0.818 to 0.909. A multi-page formula question
+  (ncap-077) gets its second page into hybrid's top 5.
+- The answer-correctness results below were measured before this change.
+
 ## Breakdowns
 
 Recall@5 / MRR@5 at chunk size 1024 (all sizes are in `*_breakdown.csv`):
@@ -164,17 +177,17 @@ Recall@5 / MRR@5 at chunk size 1024 (all sizes are in `*_breakdown.csv`):
 | group (n) | dense | hybrid | hybrid+rerank |
 |---|---|---|---|
 | *question type* | | | |
-| lookup (55)     | 0.727 / 0.632 | 0.855 / 0.677 | 0.927 / 0.839 |
-| paraphrase (18) | 0.861 / 0.780 | 0.944 / 0.889 | 0.944 / 0.861 |
-| acronym (10)    | 0.900 / 0.742 | 0.900 / 0.803 | 0.900 / 0.825 |
+| lookup (55) | 0.727 / 0.636 | 0.855 / 0.677 | 0.945 / 0.844 |
+| paraphrase (18) | 0.861 / 0.752 | 0.972 / 0.889 | 0.944 / 0.861 |
+| acronym (10) | 0.900 / 0.742 | 0.900 / 0.803 | 0.900 / 0.825 |
 | *modality* | | | |
-| text (53)       | 0.811 / 0.696 | 0.906 / 0.763 | 0.953 / 0.862 |
-| table (15)      | 0.767 / 0.622 | 0.900 / 0.682 | 0.900 / 0.900 |
-| formula (11)    | 0.545 / 0.545 | 0.682 / 0.598 | 0.818 / 0.705 |
-| diagram (4)     | 1.000 / 1.000 | 1.000 / 1.000 | 1.000 / 0.750 |
+| text (53) | 0.811 / 0.691 | 0.906 / 0.763 | 0.953 / 0.862 |
+| table (15) | 0.767 / 0.622 | 0.900 / 0.682 | 0.900 / 0.900 |
+| formula (11) | 0.545 / 0.545 | 0.727 / 0.598 | 0.909 / 0.727 |
+| diagram (4) | 1.000 / 1.000 | 1.000 / 1.000 | 1.000 / 0.750 |
 | *scope* | | | |
-| single-section (75) | 0.813 / 0.700 | 0.920 / 0.744 | 0.947 / 0.842 |
-| multi-section (8)   | 0.438 / 0.462 | 0.500 / 0.688 | 0.750 / 0.844 |
+| single-section (75) | 0.813 / 0.697 | 0.920 / 0.744 | 0.960 / 0.846 |
+| multi-section (8) | 0.438 / 0.462 | 0.562 / 0.688 | 0.750 / 0.844 |
 
 - **Paraphrased questions are not harder.** Hybrid + reranking reaches recall 0.94–1.0
   on them at every chunk size, so the gain does not depend on reusing the documents'
@@ -184,11 +197,11 @@ Recall@5 / MRR@5 at chunk size 1024 (all sizes are in `*_breakdown.csv`):
   (dense) to 0.90. Flattened table text embeds poorly, even when split so nothing is
   truncated, but the cross-encoder reads it well enough to rank it first.
 - **Formulas are the weakest modality, and they depend on chunk size.** At 256, hybrid +
-  reranking finds 10 of 11 formula pages (recall 0.955); at 512 and 1024, 0.77–0.82.
-  Two formula questions (the COP installation score and the VRU correction factor) are
-  found at 256 but missed at the larger sizes, with either chunker. So mid-word cuts were
-  not the cause; more likely a formula is a short line among symbol definitions, and a
-  large chunk dilutes it.
+  reranking finds 10 of 11 formula pages (recall 0.955); at 512 and 1024, 0.86–0.91.
+  The COP installation score is found at 256 but missed at the larger sizes, with
+  either chunker, so mid-word cuts were not the cause; more likely a formula is a short
+  line among symbol definitions, and a large chunk dilutes it. The VRU correction factor
+  was missed the same way until formulas' math letters were made plain (see below).
 - **Multi-section questions are the clear gap.** Hybrid + reranking retrieves every
   required section for only 2–4 of the 8 questions. For most of the rest it finds one of
   two sections, for recall 0.56–0.75. Top-k retrieval of a single question cannot cover
@@ -208,7 +221,7 @@ Recall@5 / MRR@5 at chunk size 1024 (all sizes are in `*_breakdown.csv`):
 
 - One question is worth about 0.012 overall recall, but 0.09–0.25 within a small group
   (acronym, formula, diagram, multi-section). The gap between dense and hybrid+rerank
-  (10–13 questions) is solid. Differences of a few hundredths between chunk sizes, or
+  (11–14 questions) is solid. Differences of a few hundredths between chunk sizes, or
   within small groups, are noise.
 - The questions were written from the PDF text, not collected from real users.
 - The results come from a single run on CPU. The pipeline is deterministic: an earlier

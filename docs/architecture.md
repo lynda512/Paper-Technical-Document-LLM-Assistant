@@ -40,6 +40,10 @@ flowchart TD
   in the Symbol and Wingdings fonts, which PyMuPDF extracts as private-use codes
   (`0 points \uf0b3 2.62kN`). They are decoded by the font of the span they appear in
   (`0 points ≥ 2.62kN`), in both the page text and its tables.
+- **Plain math letters.** Formulas typeset in Unicode math letters
+  (`𝐶𝑜𝑟𝑟𝑒𝑐𝑡𝑖𝑜𝑛 𝐹𝑎𝑐𝑡𝑜𝑟`) are mapped to plain ones (`Correction Factor`), which the embedder
+  would otherwise read as unknown tokens and BM25 couldn't match. Superscripts, fractions
+  and other symbols are left as they are.
 - **Recursive chunking.** Text is split at the coarsest boundary that keeps a chunk
   within `CHUNK_SIZE` characters: paragraphs, then lines, sentences and words. Single
   characters are used only for a "word" longer than a chunk. Neighbouring chunks
@@ -91,6 +95,7 @@ the question box first, so a misheard scenario code can be corrected.
 | `src/retrieval/retriever.py` | `ChromaRetriever`: the same interface on Chroma. |
 | `src/retrieval/hybrid.py` | `HybridRetriever`: dense + BM25 → RRF → optional reranker, same interface. Its BM25 index is rebuilt from the vector store on startup. |
 | `src/retrieval/bm25.py`, `fusion.py`, `reranker.py` | `BM25Retriever`, `reciprocal_rank_fusion()`, `CrossEncoderReranker`. |
+| `src/ingestion/math_letters.py` | `plain_math_letters(text)`: maps Unicode math letters and digits to plain ones. |
 | `src/ingestion/symbol_fonts.py` | `decode_page_symbols(page, *texts)`: replaces Symbol/Wingdings private-use codes with the characters they stand for, by font. |
 | `src/llm/prompts.py` | `SYSTEM_PROMPT` (answer only from context, cite sources, read tables and band limits) and `build_user_prompt(question, context)`. |
 | `src/llm/client.py` | `LLMClient`: HTTP client for the local LLM, with broken-model detection (see [Troubleshooting](troubleshooting.md)). |

@@ -12,7 +12,7 @@ regulation**: retrieval is evaluated on seven Euro NCAP assessment and test prot
 Questions like "Which impact speed range gives a yellow result in a CCRs test?" hinge on
 specific thresholds, table values and scenario codes spread over hundreds of
 near-identical pages. On those, embedding search alone misses the right page for about
-1 question in 5; the full pipeline misses about 1 in 20.
+1 question in 5; the full pipeline misses 3 of 83.
 
 ---
 
@@ -88,11 +88,11 @@ Retrieval on 83 Euro NCAP questions, k = 5, chunk size 1024 (default):
 
 | retriever | recall@5 | mrr@5 | ndcg@5 |
 |---|---|---|---|
-| dense         | 0.777 | 0.677 | 0.694 |
-| hybrid        | 0.880 | 0.738 | 0.759 |
-| **hybrid+rerank** | **0.928** | **0.842** | **0.851** |
+| dense         | 0.777 | 0.674 | 0.692 |
+| hybrid        | 0.886 | 0.738 | 0.763 |
+| **hybrid+rerank** | **0.940** | **0.845** | **0.857** |
 
-- Hybrid + reranking wins at every chunk size: recall +0.12–0.15 and MRR +0.15–0.17 over
+- Hybrid + reranking wins at every chunk size: recall +0.13–0.16 and MRR +0.14–0.17 over
   dense search.
 - Tables gain most from reranking: MRR on table questions rises from 0.62 to 0.90.
 - The clear gap is questions spanning two sections (recall 0.75 at chunk size 1024),

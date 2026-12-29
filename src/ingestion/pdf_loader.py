@@ -4,6 +4,7 @@ import fitz  # PyMuPDF
 import logging
 
 from src.ingestion.cleaning import clean_document
+from src.ingestion.math_letters import plain_math_letters
 from src.ingestion.symbol_fonts import decode_page_symbols
 
 logger = logging.getLogger(__name__)
@@ -50,6 +51,9 @@ def load_pdf_pages(
             tables = _extract_tables(page)
             # "0 points \uf0b3 2.62kN" -> "0 points ≥ 2.62kN" (Symbol/Wingdings fonts)
             text, *tables = decode_page_symbols(page, text, *tables)
+            # "𝐶𝑜𝑟𝑟𝑒𝑐𝑡𝑖𝑜𝑛 𝐹𝑎𝑐𝑡𝑜𝑟" -> "Correction Factor" (Unicode math letters in formulas)
+            text = plain_math_letters(text)
+            tables = [plain_math_letters(t) for t in tables]
             if text or tables:
                 pages_data.append({
                     "text": text,
