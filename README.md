@@ -95,6 +95,9 @@ Retrieval on 83 Euro NCAP questions, k = 5, chunk size 1024 (default):
 - Hybrid + reranking wins at every chunk size: recall +0.13–0.16 and MRR +0.14–0.17 over
   dense search.
 - Tables gain most from reranking: MRR on table questions rises from 0.62 to 0.90.
+- Larger rerankers rank better (gte-reranker-modernbert-base: recall 0.958, MRR 0.891) but are
+  about 8× slower on CPU, so the small MiniLM-L6 stays the default
+  ([comparison](docs/evaluation.md#reranker-comparison)).
 - The clear gap is questions spanning two sections (recall 0.75 at chunk size 1024),
   which call for query decomposition.
 

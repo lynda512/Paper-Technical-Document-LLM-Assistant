@@ -7,8 +7,9 @@
 - **Local-first.** The system works with a locally hosted LLM. Documents never leave the
   machine, but hardware and latency are the user's responsibility.
 - **Hybrid + reranking by default.** Chosen from the measured ablation, not by assumption
-  (see [Evaluation](evaluation.md)). The reranker costs roughly 200–400 ms per query on
-  CPU plus loading a second model at startup. `RERANKER_MODEL=none` or
+  (see [Evaluation](evaluation.md)). The default reranker costs about 1.2 s per query on
+  a laptop CPU plus loading a second model at startup. Larger rerankers rank better but
+  make retrieval 3–16× slower on CPU (see [Reranker comparison](evaluation.md#reranker-comparison)). `RERANKER_MODEL=none` or
   `RETRIEVAL_MODE=dense` trade accuracy for speed.
 - **Chunks are measured in characters, not tokens.** MiniLM embeds at most 256 tokens.
   At chunk size 1024, about 11% of text chunks exceed that and are embedded from their

@@ -217,6 +217,46 @@ Recall@5 / MRR@5 at chunk size 1024 (all sizes are in `*_breakdown.csv`):
   table, which points to table extraction on that page) and the acceleration filter in
   the AEB Car-to-Car protocol.
 
+## Reranker comparison
+
+The default cross-encoder (`ms-marco-MiniLM-L-6-v2`) against four larger ones, each
+re-scoring the same fused top-20 at chunk size 1024 (issue #19):
+
+```
+python -m src.evaluation.run_eval --testset data/testset_euroncap.json --k 5 --chunk-sizes 1024 \
+  --retrievers hybrid+rerank "hybrid+rerank:BAAI/bge-reranker-base" \
+  "hybrid+rerank:Alibaba-NLP/gte-reranker-modernbert-base" ...
+```
+
+| reranker | recall@5 | MRR@5 | NDCG@5 | missed | rerank time | retrieval time |
+|---|---|---|---|---|---|---|
+| **MiniLM-L6** (default) | 0.940 | 0.845 | 0.857 | 3 | 1.2 s | 4.4 s |
+| MiniLM-L12 | 0.934 | 0.862 | 0.870 | 3 | – | 8.1 s |
+| bge-reranker-base | 0.952 | 0.867 | 0.878 | 2 | 6.6 s | 13.1 s |
+| gte-reranker-modernbert-base | 0.958 | 0.891 | 0.897 | 1 | 10.1 s | 22.9 s |
+| bge-reranker-large | **0.964** | **0.898** | **0.904** | 1 | – | 70.6 s |
+
+*Missed: questions with no labelled page in the top 5. Rerank time: median to score 20
+passages of up to 1024 characters, measured separately. Retrieval time: median per
+question in the sweep, embedding, search, fusion and reranking together. All on an
+i7-1250U laptop CPU.*
+
+- **Larger rerankers rank better.** gte-modernbert and bge-large lift MRR by about 0.05
+  and miss only the Lane Support Systems table (ncap-020), which no setup finds. Against
+  the default, gte-modernbert ranks 11 questions higher and 5 lower; bge-large 13 and 5.
+- **The gains are on formulas, paraphrases and diagrams.** Formula MRR rises from 0.73 to
+  0.87–0.89, paraphrase MRR from 0.86 to 0.92–0.97. Tables don't gain: every reranker
+  finds 9 of 10 table pages, and the default ranks them highest (MRR 0.900 vs 0.82–0.86).
+- **Multi-section questions don't improve.** No reranker gets more than 0.75 recall on
+  them; this still needs query decomposition (issue #20).
+- **MiniLM-L12 isn't worth it.** It costs twice the time of L6 for a small MRR gain and
+  slightly lower recall.
+- **The default stays MiniLM-L6.** On this laptop gte-modernbert adds about 18 s per
+  question and bge-large over a minute, for a gain of 1–2 questions in the top 5. On
+  faster hardware, or where ranking matters more than speed, set
+  `RERANKER_MODEL=Alibaba-NLP/gte-reranker-modernbert-base` (the best trade-off). The
+  answer-correctness results below use MiniLM-L6.
+
 ## Caveats
 
 - One question is worth about 0.012 overall recall, but 0.09–0.25 within a small group
@@ -225,8 +265,8 @@ Recall@5 / MRR@5 at chunk size 1024 (all sizes are in `*_breakdown.csv`):
   within small groups, are noise.
 - The questions were written from the PDF text, not collected from real users.
 - The results come from a single run on CPU. The pipeline is deterministic: an earlier
-  repeat run reproduced every number. The reranker adds about 200–400 ms per query,
-  which is small next to local LLM generation.
+  repeat run reproduced every number. The default reranker takes about 1.2 s per query
+  on a laptop CPU, which is small next to local LLM generation (minutes per answer).
 
 ## Citation accuracy
 

@@ -321,3 +321,32 @@ def test_run_config_reused_answers_do_not_hide_a_broken_llm(monkeypatch):
     assert pipe.calls == run_eval.MAX_CONSECUTIVE_LLM_ERRORS  # questions 1, 3 and 5
     assert records[-1]["id"] == "ncap-005"
     assert "stopped_early" in row
+
+
+def test_retriever_config_accepts_named_setups_and_other_rerankers():
+    assert run_eval.retriever_config("hybrid+rerank") == run_eval.RETRIEVER_CONFIGS["hybrid+rerank"]
+    assert run_eval.retriever_config("hybrid+rerank:BAAI/bge-reranker-base") == {
+        "retrieval_mode": "hybrid", "reranker_model": "BAAI/bge-reranker-base"}
+    for bad in ("bm25", "hybrid+rerank:", "dense+rerank:x"):
+        with pytest.raises(ValueError):
+            run_eval.retriever_config(bad)
+
+
+def test_reranker_model_names_make_valid_store_folders(monkeypatch, tmp_path):
+    seen = {}
+
+    class _Pipe:
+        def __init__(self, cs, rt, papers_dir, persist_dir, docs):
+            seen["dir"] = persist_dir
+
+    monkeypatch.setattr(run_eval, "EvalPipeline", _Pipe)
+    run_eval.build_pipeline(1024, "hybrid+rerank:BAAI/bge-reranker-base", tmp_path, tmp_path, ())
+    assert seen["dir"] == tmp_path / "cs1024_hybrid+rerank_BAAI_bge-reranker-base"
+
+
+def test_summary_and_records_report_retrieval_time(monkeypatch, tmp_path):
+    monkeypatch.setattr(run_eval, "build_pipeline", lambda *a: _FakePipe())
+    testset = [{"id": "ncap-001", "question": "q?", "sources": [{"doc": "a.pdf", "pages": [5]}]}]
+    row, records = run_eval.run_config(testset, 256, "dense", 5, False, None, tmp_path, tmp_path)
+    assert row["retrieve_s"] >= 0
+    assert all(r["retrieve_s"] >= 0 for r in records)

@@ -19,8 +19,9 @@ class CrossEncoderReranker:
     the chunk together, which is more accurate but too slow to run over the whole corpus,
     so it is applied only to the small candidate pool the first stage returns.
 
-    The default model is small enough for CPU; others to compare (issue #19) include
-    "BAAI/bge-reranker-base" and "Alibaba-NLP/gte-reranker-modernbert-base".
+    The default model is small enough for CPU. On the Euro NCAP benchmark
+    "Alibaba-NLP/gte-reranker-modernbert-base" ranks better (MRR@5 0.891 vs 0.845) but is
+    about 8x slower on CPU; see docs/evaluation.md, "Reranker comparison".
     """
 
     def __init__(

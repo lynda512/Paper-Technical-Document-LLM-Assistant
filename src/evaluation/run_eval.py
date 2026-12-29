@@ -7,6 +7,7 @@ Usage:
     python -m src.evaluation.run_eval --testset testset.json --k 5 --with-correctness  # also grades answers against ground_truth
     python -m src.evaluation.run_eval --testset testset.json --k 5 --with-generation   # adds Ragas (costs API calls)
     python -m src.evaluation.run_eval ... --with-citations --resume  # reuses answers already in <out>_per_question.csv
+    python -m src.evaluation.run_eval ... --retrievers hybrid+rerank hybrid+rerank:BAAI/bge-reranker-base  # compare rerankers
 
 testset.json format (one entry per question):
 [
@@ -25,8 +26,10 @@ data/raw_papers) so build_pipeline() can index them. Other PDFs there are ignore
 import argparse
 import functools
 import json
+import re
 import shutil
 import sys
+import time
 from pathlib import Path
 
 import numpy as np
@@ -56,6 +59,27 @@ RETRIEVER_CONFIGS = {
     "hybrid+rerank": {"retrieval_mode": "hybrid", "reranker_model": DEFAULT_RERANKER},
 }
 RETRIEVERS = list(RETRIEVER_CONFIGS)
+
+# "hybrid+rerank:<model>" swaps in another cross-encoder over the same hybrid candidate
+# pool, e.g. "hybrid+rerank:BAAI/bge-reranker-base" (issue #19: comparing rerankers).
+RERANK_PREFIX = "hybrid+rerank:"
+
+
+def retriever_config(name: str) -> dict:
+    """RAGConfig overrides for a retriever setup: one of RETRIEVERS, or hybrid+rerank:<model>."""
+    if name in RETRIEVER_CONFIGS:
+        return RETRIEVER_CONFIGS[name]
+    if name.startswith(RERANK_PREFIX) and name[len(RERANK_PREFIX):].strip():
+        return {"retrieval_mode": "hybrid", "reranker_model": name[len(RERANK_PREFIX):].strip()}
+    raise ValueError(f"Unknown retriever {name!r}; choose from {RETRIEVERS} or {RERANK_PREFIX}<model>.")
+
+
+def _retriever_arg(name: str) -> str:
+    try:
+        retriever_config(name)
+    except ValueError as e:
+        raise argparse.ArgumentTypeError(str(e))
+    return name
 
 # Stop a generation run after this many LLM failures in a row: a stuck server (e.g. LM
 # Studio's broken KV-cache state, issue #22) would otherwise fail every remaining question.
@@ -95,8 +119,7 @@ class EvalPipeline:
 
     def __init__(self, chunk_size: int, retriever_type: str, papers_dir: Path, persist_dir: Path,
                  docs: tuple):
-        if retriever_type not in RETRIEVER_CONFIGS:
-            raise ValueError(f"Unknown retriever {retriever_type!r}; choose from {RETRIEVERS}.")
+        config = retriever_config(retriever_type)  # ValueError for an unknown setup
 
         if persist_dir.exists():
             shutil.rmtree(persist_dir)
@@ -109,7 +132,7 @@ class EvalPipeline:
             persist_dir=persist_dir,
             vector_store="qdrant",
             qdrant_url=None,
-            **RETRIEVER_CONFIGS[retriever_type],
+            **config,
         ))
 
         # Overlap = chunk_size // 4, the same ratio as the app default (1024 / 256).
@@ -146,7 +169,8 @@ def build_pipeline(chunk_size: int, retriever_type: str, papers_dir: Path, store
     Re-indexes the testset's PDFs (`docs`, from `papers_dir`) at `chunk_size` into an isolated
     vector store and returns an EvalPipeline exposing .retrieve()/.answer().
     """
-    persist_dir = store_dir / f"cs{chunk_size}_{retriever_type}"
+    # A reranker's model name ("BAAI/bge-reranker-base") isn't a valid folder name as is
+    persist_dir = store_dir / f"cs{chunk_size}_{re.sub(r'[^A-Za-z0-9+._-]', '_', retriever_type)}"
     return EvalPipeline(chunk_size, retriever_type, papers_dir, persist_dir, docs)
 
 
@@ -289,7 +313,7 @@ def run_config(testset, chunk_size, retriever_type, k, with_generation, evaluato
     scored, graded = [], []
     consecutive_errors = 0
     stopped_early = None
-    p, r, rr, ndcg = [], [], [], []
+    p, r, rr, ndcg, latency = [], [], [], [], []
     records = []
     questions, answers, contexts = [], [], []
 
@@ -297,7 +321,9 @@ def run_config(testset, chunk_size, retriever_type, k, with_generation, evaluato
         gt = gt_keys(ex["sources"])
         if not gt:  # skip queries without ground truth instead of scoring them 0
             continue
+        start = time.perf_counter()
         chunks = pipe.retrieve(ex["question"], k)
+        latency.append(time.perf_counter() - start)
         predicted = [chunk_to_item(c, gt) for c in chunks]
         multi = ex.get("multi_section", False)
         p.append(precision_at_k(gt, predicted, k))
@@ -318,6 +344,7 @@ def run_config(testset, chunk_size, retriever_type, k, with_generation, evaluato
             f"recall@{k}": r[-1],
             f"mrr@{k}": rr[-1],
             f"ndcg@{k}": ndcg[-1],
+            "retrieve_s": latency[-1],
         })
 
         if with_generation or with_citations or judge is not None:
@@ -361,6 +388,8 @@ def run_config(testset, chunk_size, retriever_type, k, with_generation, evaluato
         f"mrr@{k}": np.mean(rr),
         f"ndcg@{k}": np.mean(ndcg),
         "n_questions": len(p),
+        # Median seconds per retrieval (query embedding, search and reranking), on this machine
+        "retrieve_s": np.median(latency),
     }
     if scored:
         row.update(summarize_citations(scored))
@@ -398,8 +427,9 @@ def main():
     ap.add_argument("--out", default="results.csv")
     ap.add_argument("--papers-dir", default="data/raw_papers", help="PDFs referenced by testset.json")
     ap.add_argument("--store-dir", default="data/eval_store", help="Scratch dir for per-config vector stores")
-    ap.add_argument("--retrievers", nargs="+", default=RETRIEVERS, choices=RETRIEVERS,
-                    help="Retriever setups to compare (default: all)")
+    ap.add_argument("--retrievers", nargs="+", default=RETRIEVERS, type=_retriever_arg,
+                    help=f"Retriever setups to compare (default: {' '.join(RETRIEVERS)}). "
+                         f"{RERANK_PREFIX}<model> reranks the hybrid pool with another cross-encoder")
     args = ap.parse_args()
 
     answering = args.with_citations or args.with_correctness or args.with_generation
