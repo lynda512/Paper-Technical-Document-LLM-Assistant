@@ -45,8 +45,9 @@
   re-test with real recorded speakers.
 - Decompose multi-section questions into sub-queries (one retrieval each) and merge the
   results; today only 2–4 of 8 such questions get every required section into the top 5.
-- Stop embeddings from truncating long text chunks at chunk size 1024: count chunk size
-  in tokens, or use an embedder with a longer input limit.
+- Stop embeddings from truncating long text chunks at chunk size 1024 by counting chunk
+  size in tokens. A longer-input embedder (bge-m3, 8192 tokens) was tried and gains about
+  one question with reranking on (see [Embedding model comparison](evaluation.md#embedding-model-comparison)).
 - Add unanswerable questions to the testset to test the "not enough information"
   refusal; answer correctness so far only covers answerable ones.
 - Investigate the Lane Support Systems table and the AEB acceleration-filter page that no

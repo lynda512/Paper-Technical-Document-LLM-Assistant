@@ -257,6 +257,43 @@ i7-1250U laptop CPU.*
   `RERANKER_MODEL=Alibaba-NLP/gte-reranker-modernbert-base` (the best trade-off). The
   answer-correctness results below use MiniLM-L6.
 
+## Embedding model comparison
+
+The default embedder (`all-MiniLM-L6-v2`, 384 dimensions, reads 256 tokens) against
+`BAAI/bge-small-en-v1.5` (384 dimensions, 512 tokens) and `BAAI/bge-m3` (1024 dimensions,
+8192 tokens), at chunk size 1024 with the default reranker (issue #18):
+
+```
+python -m src.evaluation.run_eval --testset data/testset_euroncap.json --k 5 --chunk-sizes 1024 \
+  --embedding-model BAAI/bge-m3 --out bge_m3.csv
+```
+
+| embedder | dense recall / MRR | hybrid recall / MRR | hybrid+rerank recall / MRR | indexing time |
+|---|---|---|---|---|
+| **MiniLM-L6** (default) | 0.777 / 0.674 | 0.886 / 0.738 | 0.940 / 0.845 | about 1 min |
+| bge-small-en-v1.5 | **0.886** / **0.775** | 0.904 / **0.811** | 0.934 / 0.845 | about 2 min |
+| bge-m3 | 0.867 / 0.750 | **0.946** / 0.796 | **0.946** / **0.849** | about 32 min |
+
+*Recall@5 / MRR@5 on all 83 questions. Indexing time: embedding the 648 chunks on an
+i7-1250U laptop CPU.*
+
+- **Both bge models make dense search much better.** bge-small finds a labelled page for
+  9 more questions than MiniLM (16 missed → 7), and ranks 23 questions higher and 7 lower.
+  bge-m3 misses 9. The gains are largest on formulas (recall 0.55 → 0.77–0.82) and
+  multi-section questions.
+- **With the reranker on, the embedder hardly matters.** All three land within one
+  question of each other (recall 0.934–0.946, MRR 0.845–0.849). BM25 and the
+  cross-encoder already recover what MiniLM misses, so the default pipeline gains almost
+  nothing from a better embedder.
+- **bge-m3 isn't worth its cost here.** It indexes about 40× slower than MiniLM, and its
+  query embedding takes about 0.4 s against under 0.1 s for bge-small, for one extra question in the
+  top 5 with reranking. Only its dense vectors were tested; its sparse and multi-vector
+  outputs need the `FlagEmbedding` library, and BM25 already provides sparse matching.
+- **The default stays MiniLM-L6.** For `RETRIEVAL_MODE=dense` (no BM25, no reranker),
+  `EMBEDDING_MODEL=BAAI/bge-small-en-v1.5` is the better choice: it lifts dense recall
+  from 0.78 to 0.89 for about twice the indexing time. bge-small was run without its
+  optional query instruction.
+
 ## Caveats
 
 - One question is worth about 0.012 overall recall, but 0.09–0.25 within a small group

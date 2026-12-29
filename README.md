@@ -98,6 +98,9 @@ Retrieval on 83 Euro NCAP questions, k = 5, chunk size 1024 (default):
 - Larger rerankers rank better (gte-reranker-modernbert-base: recall 0.958, MRR 0.891) but are
   about 8× slower on CPU, so the small MiniLM-L6 stays the default
   ([comparison](docs/evaluation.md#reranker-comparison)).
+- A better embedder (bge-small-en-v1.5 or bge-m3) lifts dense-only recall from 0.78 to
+  0.87–0.89, but with BM25 and the reranker on, all three embedders score within one
+  question of each other ([comparison](docs/evaluation.md#embedding-model-comparison)).
 - The clear gap is questions spanning two sections (recall 0.75 at chunk size 1024),
   which call for query decomposition.
 

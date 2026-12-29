@@ -336,7 +336,7 @@ def test_reranker_model_names_make_valid_store_folders(monkeypatch, tmp_path):
     seen = {}
 
     class _Pipe:
-        def __init__(self, cs, rt, papers_dir, persist_dir, docs):
+        def __init__(self, cs, rt, papers_dir, persist_dir, docs, embedding_model=None):
             seen["dir"] = persist_dir
 
     monkeypatch.setattr(run_eval, "EvalPipeline", _Pipe)
@@ -350,3 +350,39 @@ def test_summary_and_records_report_retrieval_time(monkeypatch, tmp_path):
     row, records = run_eval.run_config(testset, 256, "dense", 5, False, None, tmp_path, tmp_path)
     assert row["retrieve_s"] >= 0
     assert all(r["retrieve_s"] >= 0 for r in records)
+
+
+def test_embedding_model_reaches_the_pipeline_and_the_summary(monkeypatch, tmp_path):
+    seen = {}
+
+    def fake_build(cs, rt, papers_dir, store_dir, docs, embedding_model=None):
+        seen["model"] = embedding_model
+        return _FakePipe()
+
+    monkeypatch.setattr(run_eval, "build_pipeline", fake_build)
+    testset = [{"id": "ncap-001", "question": "q?", "sources": [{"doc": "a.pdf", "pages": [5]}]}]
+    row, _ = run_eval.run_config(testset, 256, "dense", 5, False, None, tmp_path, tmp_path,
+                                 embedding_model="BAAI/bge-m3")
+    assert seen["model"] == "BAAI/bge-m3"
+    assert row["embedding_model"] == "BAAI/bge-m3"
+
+    row, _ = run_eval.run_config(testset, 256, "dense", 5, False, None, tmp_path, tmp_path)
+    assert row["embedding_model"] == run_eval.get_settings().embedding_model
+
+
+def test_eval_pipeline_passes_the_embedding_model_to_the_rag_config(monkeypatch, tmp_path):
+    seen = {}
+
+    class _Rag:
+        def __init__(self, cfg):
+            seen["cfg"] = cfg
+
+        def index_chunks(self, chunks):
+            pass
+
+    monkeypatch.setattr(run_eval, "RAGPipeline", _Rag)
+    monkeypatch.setattr(run_eval, "load_pages", lambda *a: [{"text": "Some text.", "page": 1,
+                                                              "source": "a.pdf", "tables": []}])
+    run_eval.EvalPipeline(256, "dense", tmp_path, tmp_path / "store", ("a.pdf",), "BAAI/bge-m3")
+    assert seen["cfg"].embedding_model == "BAAI/bge-m3"
+    assert seen["cfg"].retrieval_mode == "dense"

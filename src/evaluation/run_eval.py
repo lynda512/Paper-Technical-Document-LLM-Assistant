@@ -8,6 +8,7 @@ Usage:
     python -m src.evaluation.run_eval --testset testset.json --k 5 --with-generation   # adds Ragas (costs API calls)
     python -m src.evaluation.run_eval ... --with-citations --resume  # reuses answers already in <out>_per_question.csv
     python -m src.evaluation.run_eval ... --retrievers hybrid+rerank hybrid+rerank:BAAI/bge-reranker-base  # compare rerankers
+    python -m src.evaluation.run_eval ... --embedding-model BAAI/bge-m3 --out bge_m3.csv  # another embedder
 
 testset.json format (one entry per question):
 [
@@ -31,6 +32,7 @@ import shutil
 import sys
 import time
 from pathlib import Path
+from typing import Optional
 
 import numpy as np
 import pandas as pd
@@ -118,8 +120,10 @@ class EvalPipeline:
     """Adapts RAGPipeline to the .retrieve()/.answer() interface run_config() expects."""
 
     def __init__(self, chunk_size: int, retriever_type: str, papers_dir: Path, persist_dir: Path,
-                 docs: tuple):
-        config = retriever_config(retriever_type)  # ValueError for an unknown setup
+                 docs: tuple, embedding_model: Optional[str] = None):
+        config = dict(retriever_config(retriever_type))  # ValueError for an unknown setup
+        if embedding_model:
+            config["embedding_model"] = embedding_model
 
         if persist_dir.exists():
             shutil.rmtree(persist_dir)
@@ -164,14 +168,15 @@ class EvalPipeline:
 
 
 def build_pipeline(chunk_size: int, retriever_type: str, papers_dir: Path, store_dir: Path,
-                   docs: tuple) -> EvalPipeline:
+                   docs: tuple, embedding_model: Optional[str] = None) -> EvalPipeline:
     """
     Re-indexes the testset's PDFs (`docs`, from `papers_dir`) at `chunk_size` into an isolated
     vector store and returns an EvalPipeline exposing .retrieve()/.answer().
+    embedding_model overrides EMBEDDING_MODEL from the app settings.
     """
     # A reranker's model name ("BAAI/bge-reranker-base") isn't a valid folder name as is
     persist_dir = store_dir / f"cs{chunk_size}_{re.sub(r'[^A-Za-z0-9+._-]', '_', retriever_type)}"
-    return EvalPipeline(chunk_size, retriever_type, papers_dir, persist_dir, docs)
+    return EvalPipeline(chunk_size, retriever_type, papers_dir, persist_dir, docs, embedding_model)
 
 
 # ---------------------------------------------------------------------------
@@ -298,7 +303,8 @@ def keep_unreached(per_question: pd.DataFrame, previous) -> pd.DataFrame:
 
 
 def run_config(testset, chunk_size, retriever_type, k, with_generation, evaluator, papers_dir, store_dir,
-               with_citations=False, judge=None, saved_answers=None, on_answer=None):
+               with_citations=False, judge=None, saved_answers=None, on_answer=None,
+               embedding_model=None):
     """
     Returns (summary row, per-question records) for one chunk size x retriever setup.
     With a `judge` (CorrectnessJudge), every answer is also graded against ground_truth.
@@ -306,10 +312,11 @@ def run_config(testset, chunk_size, retriever_type, k, with_generation, evaluato
     saved_answers (from load_saved_answers) skips the LLM for questions already answered:
     retrieval still runs and the saved answer is scored again, so only generation (and a
     saved grade) is reused. on_answer(records) is called after every answer, so the caller
-    can save progress.
+    can save progress. embedding_model (default: EMBEDDING_MODEL) is the embedder to index with.
     """
     saved_answers = saved_answers or {}
-    pipe = build_pipeline(chunk_size, retriever_type, papers_dir, store_dir, testset_docs(testset))
+    pipe = build_pipeline(chunk_size, retriever_type, papers_dir, store_dir, testset_docs(testset),
+                          embedding_model)
     scored, graded = [], []
     consecutive_errors = 0
     stopped_early = None
@@ -383,6 +390,7 @@ def run_config(testset, chunk_size, retriever_type, k, with_generation, evaluato
     row = {
         "chunk_size": chunk_size,
         "retriever": retriever_type,
+        "embedding_model": embedding_model or get_settings().embedding_model,
         f"precision@{k}": np.mean(p),
         f"recall@{k}": np.mean(r),
         f"mrr@{k}": np.mean(rr),
@@ -427,6 +435,9 @@ def main():
     ap.add_argument("--out", default="results.csv")
     ap.add_argument("--papers-dir", default="data/raw_papers", help="PDFs referenced by testset.json")
     ap.add_argument("--store-dir", default="data/eval_store", help="Scratch dir for per-config vector stores")
+    ap.add_argument("--embedding-model", default=None,
+                    help="Embedding model to index and search with (default: EMBEDDING_MODEL from "
+                         "the settings). Use a separate --out per embedder")
     ap.add_argument("--retrievers", nargs="+", default=RETRIEVERS, type=_retriever_arg,
                     help=f"Retriever setups to compare (default: {' '.join(RETRIEVERS)}). "
                          f"{RERANK_PREFIX}<model> reranks the hybrid pool with another cross-encoder")
@@ -475,7 +486,8 @@ def main():
             row, recs = run_config(
                 testset, cs, rt, args.k, args.with_generation, evaluator, papers_dir, store_dir,
                 with_citations=args.with_citations, judge=judge, saved_answers=saved_answers,
-                on_answer=(lambda recs, done=done: save_per_question(done + recs)) if answering else None)
+                on_answer=(lambda recs, done=done: save_per_question(done + recs)) if answering else None,
+                embedding_model=args.embedding_model)
             rows.append(row)
             records.extend(recs)
             if row.get("stopped_early"):
