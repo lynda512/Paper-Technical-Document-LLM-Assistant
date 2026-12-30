@@ -101,8 +101,9 @@ Retrieval on 83 Euro NCAP questions, k = 5, chunk size 1024 (default):
 - A better embedder (bge-small-en-v1.5 or bge-m3) lifts dense-only recall from 0.78 to
   0.87–0.89, but with BM25 and the reranker on, all three embedders score within one
   question of each other ([comparison](docs/evaluation.md#embedding-model-comparison)).
-- The clear gap is questions spanning two sections (recall 0.75 at chunk size 1024),
-  which call for query decomposition.
+- The clear gap is questions spanning two sections (recall 0.75 at chunk size 1024).
+  Query decomposition doesn't close it with Llama 3 8B
+  ([results](docs/evaluation.md#query-decomposition)), so it's off by default.
 
 Answers from Llama 3 8B on the same 83 questions, graded against reference answers by a
 Mistral 7B judge: **correctness 0.84**, and citation accuracy 0.81 (share of cited pages
@@ -140,6 +141,7 @@ startup with a validation error.
 | `RETRIEVAL_MODE` | `hybrid` | `hybrid` (dense + BM25 + RRF) or `dense` |
 | `RERANKER_MODEL` | `cross-encoder/ms-marco-MiniLM-L-6-v2` | Cross-encoder for hybrid mode; `none` disables reranking |
 | `CANDIDATE_K` | `20` | Candidates each retriever contributes before fusion and reranking |
+| `QUERY_DECOMPOSITION` | `false` | Split multi-part questions into sub-questions with the LLM, one retrieval each (experimental; didn't help in the benchmark) |
 | `ASR_MODEL` | `openai/whisper-base` | Whisper checkpoint for spoken questions |
 | `ASR_LANGUAGE` | `en` | Spoken language; `none` lets Whisper detect it |
 | `ASR_MAX_SECONDS` | `60` | Longest accepted recording |

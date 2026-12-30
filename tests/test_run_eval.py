@@ -386,3 +386,23 @@ def test_eval_pipeline_passes_the_embedding_model_to_the_rag_config(monkeypatch,
     run_eval.EvalPipeline(256, "dense", tmp_path, tmp_path / "store", ("a.pdf",), "BAAI/bge-m3")
     assert seen["cfg"].embedding_model == "BAAI/bge-m3"
     assert seen["cfg"].retrieval_mode == "dense"
+
+
+def test_decompose_suffix_turns_on_query_decomposition():
+    cfg = run_eval.retriever_config("hybrid+rerank+decompose")
+    assert cfg["query_decomposition"] is True
+    assert cfg["retrieval_mode"] == "hybrid" and cfg["reranker_model"] == run_eval.DEFAULT_RERANKER
+    cfg = run_eval.retriever_config("hybrid+rerank:BAAI/bge-reranker-base+decompose")
+    assert cfg["reranker_model"] == "BAAI/bge-reranker-base" and cfg["query_decomposition"]
+    assert "query_decomposition" not in run_eval.retriever_config("dense")
+    with pytest.raises(ValueError):
+        run_eval.retriever_config("bm25+decompose")
+
+
+def test_records_show_the_sub_questions_that_were_run(monkeypatch, tmp_path):
+    pipe = _FakePipe()
+    pipe.last_queries = ["first part?", "second part?"]
+    monkeypatch.setattr(run_eval, "build_pipeline", lambda *a: pipe)
+    testset = [{"id": "ncap-001", "question": "q?", "sources": [{"doc": "a.pdf", "pages": [5]}]}]
+    _, records = run_eval.run_config(testset, 256, "dense+decompose", 5, False, None, tmp_path, tmp_path)
+    assert records[0]["queries"] == "first part? | second part?"

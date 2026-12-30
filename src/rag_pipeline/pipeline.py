@@ -32,6 +32,10 @@ class RAGConfig:
     llm_api_key: Optional[str] = None
     llm_auto_reload: bool = False  # reload a broken LM Studio model with `lms` and retry once
     llm_timeout: float = 300.0  # seconds to wait for one answer
+    # Split multi-part questions into sub-questions with the LLM and retrieve for each
+    # (src/retrieval/decompose.py). Costs one extra LLM call per question.
+    query_decomposition: bool = False
+    decompose_max_parts: int = 3
 
 
 def make_retriever(cfg: RAGConfig):
@@ -69,6 +73,10 @@ class RAGPipeline:
                              auto_reload=cfg.llm_auto_reload, timeout=cfg.llm_timeout)
         self.top_k = cfg.top_k
         self.temperature = cfg.llm_temperature
+        self.decomposer = None
+        if cfg.query_decomposition:
+            from src.retrieval.decompose import QueryDecomposer
+            self.decomposer = QueryDecomposer(self.llm, max_parts=cfg.decompose_max_parts)
 
     def index_chunks(self, chunks: List[Dict[str, Any]]):
         """
@@ -103,6 +111,32 @@ class RAGPipeline:
             context_blocks.append(f"{source_info}\n{text}")
         return "\n\n---\n\n".join(context_blocks)
 
+    def _query(self, text: str, k: int, filter_dict: Optional[Dict]) -> Dict[str, Any]:
+        q_emb = self.embedder.embed_texts([text]).tolist()
+        return self.retriever.query(
+            q_emb,
+            n_results=k,
+            filter_dict=filter_dict,
+            query_text=text,  # used by hybrid retrieval's BM25 side
+        )
+
+    def retrieve(self, question: str, k: Optional[int] = None,
+                 filter_dict: Optional[Dict] = None) -> Dict[str, Any]:
+        """
+        The top k passages for a question: {"ids", "documents", "metadatas", "queries"}, the
+        first three as retriever.query() returns them. With query decomposition on, each
+        sub-question is retrieved separately and the lists are interleaved; "queries" lists
+        the queries that were run.
+        """
+        k = k or self.top_k
+        queries = self.decomposer.split(question) if self.decomposer else [question]
+        if len(queries) == 1:
+            result = self._query(queries[0], k, filter_dict)
+        else:
+            from src.retrieval.decompose import interleave_results
+            result = interleave_results([self._query(q, k, filter_dict) for q in queries], k)
+        return {**result, "queries": queries}
+
     def answer(self, question: str, filter_dict: Optional[Dict] = None) -> Dict[str, Any]:
         """
         Generates an answer with performance tracking and source verification.
@@ -110,14 +144,8 @@ class RAGPipeline:
         start_time = time.time()
 
         # 1. Retrieval
-        q_emb = self.embedder.embed_texts([question]).tolist()
-        query_result = self.retriever.query(
-            q_emb, 
-            n_results=self.top_k,
-            filter_dict=filter_dict,
-            query_text=question,  # used by hybrid retrieval's BM25 side
-        )
-        
+        query_result = self.retrieve(question, filter_dict=filter_dict)
+
         docs = query_result["documents"][0]
         metadatas = query_result["metadatas"][0]
         
@@ -146,5 +174,6 @@ class RAGPipeline:
         "citations": metadatas,
         "latency_ms": latency_ms,
         "retrieval_count": len(docs),
+        "queries": query_result["queries"],
     }
     

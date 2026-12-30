@@ -62,6 +62,10 @@ flowchart TD
   acronyms (`AEB C2C`, `LSS`), test codes and thresholds (`TTC 4 s`), are still found.
 - **Reranking:** a cross-encoder (`cross-encoder/ms-marco-MiniLM-L-6-v2`) re-scores the
   fused top-20 candidates before the top-k go to the LLM.
+- **Query decomposition (optional, off by default):** with `QUERY_DECOMPOSITION=true`, the
+  LLM splits a multi-part question into sub-questions, each is retrieved separately, and
+  the result lists are interleaved. It costs one extra LLM call and didn't improve the
+  benchmark (see [Evaluation](evaluation.md#query-decomposition)).
 
 ## Generation and citations
 
@@ -95,6 +99,7 @@ the question box first, so a misheard scenario code can be corrected.
 | `src/retrieval/retriever.py` | `ChromaRetriever`: the same interface on Chroma. |
 | `src/retrieval/hybrid.py` | `HybridRetriever`: dense + BM25 → RRF → optional reranker, same interface. Its BM25 index is rebuilt from the vector store on startup. |
 | `src/retrieval/bm25.py`, `fusion.py`, `reranker.py` | `BM25Retriever`, `reciprocal_rank_fusion()`, `CrossEncoderReranker`. |
+| `src/retrieval/decompose.py` | `QueryDecomposer` (LLM splits a question into sub-questions) and `interleave_results()`. |
 | `src/ingestion/math_letters.py` | `plain_math_letters(text)`: maps Unicode math letters and digits to plain ones. |
 | `src/ingestion/symbol_fonts.py` | `decode_page_symbols(page, *texts)`: replaces Symbol/Wingdings private-use codes with the characters they stand for, by font. |
 | `src/llm/prompts.py` | `SYSTEM_PROMPT` (answer only from context, cite sources, read tables and band limits) and `build_user_prompt(question, context)`. |

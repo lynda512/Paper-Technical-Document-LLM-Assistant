@@ -43,8 +43,10 @@
 - Bias Whisper toward the indexed documents' vocabulary (e.g. a decoding prompt built
   from acronyms in the corpus) so codes like `CCFhol` are transcribed correctly, and
   re-test with real recorded speakers.
-- Decompose multi-section questions into sub-queries (one retrieval each) and merge the
-  results; today only 2–4 of 8 such questions get every required section into the top 5.
+- Cover multi-section questions: only 4 of 8 get every required section into the top 5.
+  Query decomposition was tried and doesn't help with Llama 3 8B (see
+  [Query decomposition](evaluation.md#query-decomposition)); passing 8 passages finds
+  every section for 6 of 8 and needs an answer run to check against the context limit.
 - Stop embeddings from truncating long text chunks at chunk size 1024 by counting chunk
   size in tokens. A longer-input embedder (bge-m3, 8192 tokens) was tried and gains about
   one question with reranking on (see [Embedding model comparison](evaluation.md#embedding-model-comparison)).

@@ -43,6 +43,9 @@ class Settings(BaseSettings):
     retrieval_mode: Literal["hybrid", "dense"] = "hybrid"
     reranker_model: Optional[str] = DEFAULT_RERANKER  # "none" or empty disables reranking
     candidate_k: int = Field(20, ge=1)
+    # Split multi-part questions into sub-questions with the LLM, one retrieval each.
+    # Better retrieval for questions spanning sections, at one extra LLM call per question.
+    query_decomposition: bool = False
 
     # --- Speech input (Whisper via HF transformers) ---------------------------
     asr_model: str = "openai/whisper-base"
@@ -105,6 +108,7 @@ class Settings(BaseSettings):
             retrieval_mode=self.retrieval_mode,
             reranker_model=self.reranker_model,
             candidate_k=self.candidate_k,
+            query_decomposition=self.query_decomposition,
             llm_base_url=self.llm_base_url,
             llm_api_key=self.llm_api_key.get_secret_value(),
             llm_auto_reload=self.llm_auto_reload,

@@ -66,14 +66,25 @@ RETRIEVERS = list(RETRIEVER_CONFIGS)
 # pool, e.g. "hybrid+rerank:BAAI/bge-reranker-base" (issue #19: comparing rerankers).
 RERANK_PREFIX = "hybrid+rerank:"
 
+# "<setup>+decompose" (e.g. "hybrid+rerank+decompose") splits each question into
+# sub-questions with the LLM and retrieves for each (issue #20). Sub-questions are cached in
+# <store-dir>/subqueries_<model>.json, so a rerun doesn't ask the LLM again.
+DECOMPOSE_SUFFIX = "+decompose"
+
 
 def retriever_config(name: str) -> dict:
-    """RAGConfig overrides for a retriever setup: one of RETRIEVERS, or hybrid+rerank:<model>."""
+    """
+    RAGConfig overrides for a retriever setup: one of RETRIEVERS or hybrid+rerank:<model>,
+    optionally followed by +decompose.
+    """
+    if name.endswith(DECOMPOSE_SUFFIX):
+        return {**retriever_config(name[: -len(DECOMPOSE_SUFFIX)]), "query_decomposition": True}
     if name in RETRIEVER_CONFIGS:
         return RETRIEVER_CONFIGS[name]
     if name.startswith(RERANK_PREFIX) and name[len(RERANK_PREFIX):].strip():
         return {"retrieval_mode": "hybrid", "reranker_model": name[len(RERANK_PREFIX):].strip()}
-    raise ValueError(f"Unknown retriever {name!r}; choose from {RETRIEVERS} or {RERANK_PREFIX}<model>.")
+    raise ValueError(f"Unknown retriever {name!r}; choose from {RETRIEVERS} or {RERANK_PREFIX}<model>, "
+                     f"optionally followed by {DECOMPOSE_SUFFIX}.")
 
 
 def _retriever_arg(name: str) -> str:
@@ -147,10 +158,30 @@ class EvalPipeline:
         if not chunks:
             raise RuntimeError(f"No PDF pages found in {papers_dir}; add papers there before running eval.")
         self.rag.index_chunks(chunks)
+        self.last_queries = [None]
+        if getattr(self.rag, "decomposer", None) is not None:
+            self._load_subqueries(persist_dir.parent)
+
+    def _load_subqueries(self, store_dir: Path) -> None:
+        """Reuse sub-questions saved by an earlier run with the same LLM and prompt."""
+        from src.retrieval.decompose import DECOMPOSE_PROMPT, EXAMPLES
+        prompt = DECOMPOSE_PROMPT + json.dumps(EXAMPLES)
+        model = re.sub(r"[^A-Za-z0-9._-]", "_", self.rag.cfg.llm_model)
+        self.subqueries_path = store_dir / f"subqueries_{model}.json"
+        saved = {}
+        if self.subqueries_path.exists():
+            saved = json.loads(self.subqueries_path.read_text(encoding="utf-8"))
+        if saved.get("prompt") != prompt:  # prompt changed: ask again
+            saved = {"prompt": prompt, "subqueries": {}}
+        self._subqueries = saved
+        self.rag.decomposer.cache = saved["subqueries"]
 
     def retrieve(self, question: str, k: int):
-        q_emb = self.rag.embedder.embed_texts([question]).tolist()
-        result = self.rag.retriever.query(q_emb, n_results=k, query_text=question)
+        result = self.rag.retrieve(question, k)
+        self.last_queries = result["queries"]
+        if self.rag.decomposer is not None:
+            self.subqueries_path.write_text(json.dumps(self._subqueries, indent=1, ensure_ascii=False),
+                                            encoding="utf-8")
         docs = result["documents"][0]
         metas = result["metadatas"][0]
         return [
@@ -353,6 +384,9 @@ def run_config(testset, chunk_size, retriever_type, k, with_generation, evaluato
             f"ndcg@{k}": ndcg[-1],
             "retrieve_s": latency[-1],
         })
+        queries = getattr(pipe, "last_queries", None)
+        if queries and queries != [ex["question"]] and queries != [None]:
+            records[-1]["queries"] = " | ".join(queries)
 
         if with_generation or with_citations or judge is not None:
             saved = saved_answers.get(answer_key(chunk_size, retriever_type, ex))

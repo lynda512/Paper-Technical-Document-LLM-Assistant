@@ -204,9 +204,8 @@ Recall@5 / MRR@5 at chunk size 1024 (all sizes are in `*_breakdown.csv`):
   was missed the same way until formulas' math letters were made plain (see below).
 - **Multi-section questions are the clear gap.** Hybrid + reranking retrieves every
   required section for only 2–4 of the 8 questions. For most of the rest it finds one of
-  two sections, for recall 0.56–0.75. Top-k retrieval of a single question cannot cover
-  two distant sections. This calls for query decomposition: one retrieval per
-  sub-question.
+  two sections, for recall 0.56–0.75. Query decomposition didn't fix this, but a larger k
+  helps (see [Query decomposition](#query-decomposition)).
 - **Acronym and code questions gain little from hybrid search or reranking.** Hybrid and
   hybrid+rerank reach recall 0.900 at every chunk size (dense 0.8–0.9); the shortfall is
   two multi-section questions that find one of their two sections. Reranking doesn't rank them higher
@@ -248,7 +247,7 @@ i7-1250U laptop CPU.*
   0.87–0.89, paraphrase MRR from 0.86 to 0.92–0.97. Tables don't gain: every reranker
   finds 9 of 10 table pages, and the default ranks them highest (MRR 0.900 vs 0.82–0.86).
 - **Multi-section questions don't improve.** No reranker gets more than 0.75 recall on
-  them; this still needs query decomposition (issue #20).
+  them; query decomposition doesn't either (see [Query decomposition](#query-decomposition)).
 - **MiniLM-L12 isn't worth it.** It costs twice the time of L6 for a small MRR gain and
   slightly lower recall.
 - **The default stays MiniLM-L6.** On this laptop gte-modernbert adds about 18 s per
@@ -293,6 +292,61 @@ i7-1250U laptop CPU.*
   `EMBEDDING_MODEL=BAAI/bge-small-en-v1.5` is the better choice: it lifts dense recall
   from 0.78 to 0.89 for about twice the indexing time. bge-small was run without its
   optional query instruction.
+
+## Query decomposition
+
+Can splitting a multi-part question into sub-questions, with one retrieval each, cover
+both sections of the 8 multi-section questions (issue #20)? Llama 3 8B splits each
+question (`src/retrieval/decompose.py`); each sub-question is retrieved with
+hybrid + reranking, and the lists are interleaved: every sub-question's 1st passage, then
+every 2nd, and so on, up to k. Chunk size 1024, all 83 questions:
+
+```
+python -m src.evaluation.run_eval --testset data/testset_euroncap.json --k 5 --chunk-sizes 1024 \
+  --retrievers hybrid+rerank+decompose --out decompose.csv
+```
+
+| | single pass | decomposed |
+|---|---|---|
+| all: recall@5 / MRR@5 | 0.940 / 0.845 | 0.946 / 0.808 |
+| multi-section: recall@5 / MRR@5 | **0.750 / 0.844** | 0.688 / 0.667 |
+| multi-section: every section in the top 5 | **4 of 8** | 3 of 8 |
+| single-section: recall@5 / MRR@5 | 0.960 / **0.846** | **0.973** / 0.823 |
+| median retrieval time | 4.4 s | 26 s |
+
+**Decomposition doesn't help, so it is off by default.**
+
+- **Sub-questions find the missing page, but too low.** For most multi-section questions,
+  one sub-question ranks the second required page 4th to 6th. Two sub-questions sharing
+  5 slots get 2–3 passages each, so that page doesn't make the cut. With a larger
+  budget, plain single-pass retrieval gets there first:
+
+  | passages | single pass: every section found | decomposed |
+  |---|---|---|
+  | 5 | 4 of 8 (recall 0.750) | 3 of 8 (0.688) |
+  | 8 | **6 of 8** (0.875) | 4 of 8 (0.750) |
+  | 10 | 6 of 8 (0.875) | 6 of 8 (0.875) |
+
+- **Sub-questions lose context.** "Which two sled pulses are required?" drops "far side";
+  "What verdict does a total of 5 points receive?" drops "AEB Car-to-Car". The prompt asks
+  the model to keep the protocol in every sub-question, and Llama 3 8B often doesn't.
+- **The model splits too often.** It splits 65 of the 83 questions, though only 8 have
+  two parts. On single-section questions this pushes good first-ranked passages down
+  (MRR 0.846 → 0.823), though it also finds one more page (the COP installation score).
+- **Other merges tie at best.** Keeping single-pass retrieval's top 3 and filling the
+  remaining slots from sub-questions with the full question appended matches single pass
+  (multi-section recall 0.750, 4 of 8) and costs the same extra LLM call.
+- **The prompt took three tries.** With the worked examples inside the instruction,
+  Llama answered the examples instead of splitting the question, or invented sub-questions
+  about other standards. Sending the examples as earlier chat turns fixed that. Sub-questions
+  that aren't questions, or share fewer than half their content words with the question,
+  make it fall back to the original question.
+
+The 8 multi-section questions are a small sample, so these differences are 1–2
+questions. Passing more passages to the LLM looks more promising than decomposition, but
+needs an answer run to check: at k = 8 the longest prompts approach Llama 3's 4096-token
+context. Sub-questions are cached in `data/eval_store/subqueries_<model>.json`, so
+`+decompose` runs can be repeated without the LLM.
 
 ## Caveats
 
